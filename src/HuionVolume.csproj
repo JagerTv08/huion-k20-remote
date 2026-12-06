@@ -6,6 +6,9 @@
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <AssemblyName>HuionVolume</AssemblyName>
+    <Company>JagerTv08</Company>
+    <Authors>$(Company)</Authors>
+    <Copyright>© $(Company)</Copyright>
     <ApplicationIcon Condition="Exists('Assets\HuionTablet.ico')">Assets\HuionTablet.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>

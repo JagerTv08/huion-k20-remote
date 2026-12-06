@@ -155,7 +155,8 @@
             <DockPanel Margin="12,18,12,13">
                 <Grid DockPanel.Dock="Top" Margin="5,0,0,23">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="34"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                    <Grid Width="30" Height="30" VerticalAlignment="Center" HorizontalAlignment="Left" IsHitTestVisible="False">
+                    <Grid x:Name="BrandMark" Width="30" Height="30" VerticalAlignment="Center" HorizontalAlignment="Left"
+                          Background="Transparent">
                         <Border Background="#315362" CornerRadius="7"/>
                         <TextBlock Text="K" FontWeight="SemiBold" Foreground="{StaticResource Accent}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -168,6 +169,8 @@
                 </Grid>
                 <Button x:Name="StartupButton" DockPanel.Dock="Bottom" Content="Автозапуск" Visibility="Collapsed"
                         Click="ToggleStartup_Click" FontSize="12" Margin="0,10,0,0" ToolTip="Запускать пульт в трее с Windows"/>
+                <Button DockPanel.Dock="Bottom" Content="О программе" Click="About_Click"
+                        FontSize="12" Margin="0,8,0,0"/>
 
                 <ListBox x:Name="Navigation" SelectedIndex="0" Background="Transparent" BorderThickness="0" Padding="0"
                          AutomationProperties.Name="Разделы пульта" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
@@ -346,14 +349,24 @@
                                     <TextBox x:Name="K20BindingLabel" MaxLength="55" Margin="0,0,0,10"
                                              AutomationProperties.Name="Подпись назначения"/>
                                     <TextBlock x:Name="K20BindingHint" Style="{StaticResource Caption}" TextWrapping="Wrap" Visibility="Collapsed"/>
+                                    <Button x:Name="K20BindingShortcut" Content="Записать сочетание" Margin="0,0,0,10"
+                                            HorizontalContentAlignment="Left" Visibility="Collapsed" Click="K20BindingShortcut_Click"
+                                            PreviewKeyDown="K20BindingShortcut_KeyDown" PreviewKeyUp="K20BindingShortcut_KeyUp"
+                                            LostKeyboardFocus="K20BindingShortcut_LostFocus"
+                                            AutomationProperties.HelpText="Удерживайте модификаторы и нажмите основную клавишу."/>
                                     <TextBox x:Name="K20BindingValue" MaxLength="512" Margin="0,0,0,10" Visibility="Collapsed"
-                                             AutomationProperties.Name="Клавиша, сочетание или путь к приложению"/>
+                                             AutomationProperties.LabeledBy="{Binding ElementName=K20BindingHint}"/>
                                     <Button x:Name="K20BrowseAction" Content="Выбрать .exe" Click="BrowseK20Action_Click" Margin="0,0,0,10"
                                             HorizontalAlignment="Left" Visibility="Collapsed"/>
-                                    <Button Content="Сохранить назначение" Click="SaveK20Action_Click" Style="{StaticResource Primary}"
-                                            HorizontalAlignment="Left"/>
+                                    <WrapPanel>
+                                        <Button x:Name="K20SaveBinding" Content="Сохранить назначение" Click="SaveK20Action_Click"
+                                                Style="{StaticResource Primary}" Margin="0,0,8,7"/>
+                                        <Button x:Name="K20ResetBinding" Content="Сбросить клавишу" Click="ResetK20Binding_Click"
+                                                ToolTip="Удалить действие и подпись выбранной клавиши в этом профиле"
+                                                Visibility="Collapsed" Margin="0,0,0,7"/>
+                                    </WrapPanel>
                                     <Button Content="Настроить быстрое меню" Click="K20QuickEditor_Click"
-                                            HorizontalAlignment="Left" Margin="0,15,0,0"/>
+                                            HorizontalAlignment="Left" Margin="0,8,0,0"/>
                                 </StackPanel>
                             </Grid>
                         </Border>

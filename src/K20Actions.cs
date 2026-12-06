@@ -71,7 +71,7 @@ internal sealed record K20Action(K20ActionKind Kind, string Value = "", string L
     {
         { Label.Length: > 0 } => action.Label,
         null or { Kind: K20ActionKind.None } => "—",
-        { Kind: K20ActionKind.Key } => action.Value,
+        { Kind: K20ActionKind.Key } => Hotkey.Display(action.Value),
         { Kind: K20ActionKind.Launch } => System.IO.Path.GetFileNameWithoutExtension(action.Value),
         _ => LabelFor(action.Kind)
     };

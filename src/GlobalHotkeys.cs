@@ -27,12 +27,34 @@ internal readonly record struct Hotkey(uint Modifiers, uint VirtualKey)
         if (!Enum.TryParse(parts[^1], true, out Key key))
             throw new FormatException(hint);
         uint virtualKey = (uint)KeyInterop.VirtualKeyFromKey(key);
-        if ((global && ((modifiers & 3) == 0 || virtualKey == 0x7B)) || virtualKey is 0 or 0x10 or 0x11 or 0x12 or 0x5B or 0x5C
-            or >= 0xA0 and <= 0xA5)
+        if (!IsAssignableKey(virtualKey) || (global && ((modifiers & 3) == 0 || virtualKey == 0x7B)))
             throw new FormatException(hint);
 
         return new(modifiers, virtualKey);
     }
+
+    internal static string? FormatRecorded(Key key, ModifierKeys modifiers) =>
+        IsAssignableKey((uint)KeyInterop.VirtualKeyFromKey(key)) ? FormatModifiers(modifiers) + key : null;
+
+    internal static string FormatModifiers(ModifierKeys modifiers)
+    {
+        string prefix = "";
+        if (modifiers.HasFlag(ModifierKeys.Control)) prefix += "Ctrl+";
+        if (modifiers.HasFlag(ModifierKeys.Alt)) prefix += "Alt+";
+        if (modifiers.HasFlag(ModifierKeys.Shift)) prefix += "Shift+";
+        if (modifiers.HasFlag(ModifierKeys.Windows)) prefix += "Win+";
+        return prefix;
+    }
+
+    internal static string Display(string shortcut)
+    {
+        int keyStart = shortcut.LastIndexOf('+') + 1;
+        return shortcut[keyStart..].Equals(nameof(Key.OemMinus), StringComparison.OrdinalIgnoreCase)
+            ? shortcut[..keyStart] + "−" : shortcut;
+    }
+
+    private static bool IsAssignableKey(uint virtualKey) =>
+        virtualKey is not (0 or 0x10 or 0x11 or 0x12 or 0x5B or 0x5C or >= 0xA0 and <= 0xA5);
 
     internal static uint ParseModifiers(string[] parts, string hint)
     {

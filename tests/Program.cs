@@ -8,6 +8,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Documents;
 using System.Windows.Media;
@@ -68,6 +69,21 @@ internal static class Program
 
     private static void TestHotkeys()
     {
+        string? recorded = Hotkey.FormatRecorded(Key.S, ModifierKeys.Control | ModifierKeys.Shift);
+        Require(recorded == "Ctrl+Shift+S" && Hotkey.Parse(recorded, global: false) == new Hotkey(6, 0x53),
+            "Записанное сочетание воспроизводится с теми же модификаторами и клавишей");
+        var threeModifiers = ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Shift;
+        string? recordedMinus = Hotkey.FormatRecorded(Key.OemMinus, threeModifiers);
+        Require(Hotkey.FormatModifiers(threeModifiers) == "Ctrl+Alt+Shift+" &&
+            Hotkey.FormatRecorded(Key.S, threeModifiers) == "Ctrl+Alt+Shift+S" &&
+            recordedMinus == "Ctrl+Alt+Shift+OemMinus" && Hotkey.Display(recordedMinus) == "Ctrl+Alt+Shift+−" &&
+            Hotkey.Parse(recordedMinus, global: false) == new Hotkey(7, 0xBD),
+            "Три модификатора видны при записи и сохраняются с обычной клавишей или минусом");
+        Require(Hotkey.FormatRecorded(Key.LeftCtrl, ModifierKeys.Control) is null &&
+            Hotkey.FormatRecorded(Key.F6, ModifierKeys.None) == "F6" &&
+            Hotkey.Parse(Hotkey.FormatRecorded(Key.D3, ModifierKeys.None), global: false).VirtualKey == 0x33 &&
+            Hotkey.Parse(Hotkey.FormatRecorded(Key.NumPad3, ModifierKeys.None), global: false).VirtualKey == 0x63,
+            "Запись различает цифры двух рядов, поддерживает одиночную клавишу и ждёт основной клавиши после Ctrl");
         var input = new HwndSourceParameters("HuionVolume.Checks.hotkeys") { ParentWindow = new IntPtr(-3) };
         using var source = new HwndSource(input);
         DialAction? handled = null;
@@ -243,7 +259,14 @@ internal static class Program
     {
         var app = new App();
         app.InitializeComponent();
-        var window = new MainWindow(directK20: true);
+        string settingsPath = Path.Combine(artifacts, "window-test-settings.json");
+        var defaults = Settings.Default();
+        var initialProfile = defaults.Profiles.Single();
+        var bindings = Enumerable.Range(0, K20Action.AssignmentCount).Select(initialProfile.ActionFor).ToArray();
+        bindings[1] = new K20Action(K20ActionKind.NextTrack, Label: "Следующий трек");
+        bindings[5] = new K20Action(K20ActionKind.PreviousTrack);
+        (defaults with { Profiles = [initialProfile with { K20Bindings = bindings }] }).Save(settingsPath);
+        var window = new MainWindow(directK20: true, settingsPath: settingsPath);
         try
         {
             window.StartInTray();
@@ -277,8 +300,9 @@ internal static class Program
             TextElement.SetForeground(view, (Brush)app.FindResource("Text"));
             var navigation = (System.Windows.Controls.ListBox)window.FindName("Navigation");
             var map = (K20AssignmentMap)window.FindName("K20DeviceMap");
-            var pads = ((System.Windows.Controls.Grid)map.FindName("Pads")).Children
-                .OfType<System.Windows.Controls.Button>().ToArray();
+            var padGrid = (System.Windows.Controls.Grid)map.FindName("Pads");
+            var pads = padGrid.Children.OfType<System.Windows.Controls.Button>().ToArray();
+            var faces = padGrid.Children.OfType<System.Windows.Controls.Border>().ToArray();
             var selected = (System.Windows.Controls.TextBlock)window.FindName("K20SelectedLabel");
             Require(pads.Length == K20Action.PadKeys && System.Windows.Controls.Grid.GetRowSpan(pads[15]) == 2
                 && System.Windows.Controls.Grid.GetColumnSpan(pads[16]) == 2,
@@ -307,6 +331,50 @@ internal static class Program
             Require(quick.Visibility == Visibility.Visible && sixth.IsChecked == true
                 && selected.Text == "Быстрое меню · 6", "Визуальный выбор открывает нужный пункт быстрого меню");
             pads[5].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            Require(Equals(faces[1].Background, faces[5].Background) && !Equals(faces[1].Background, faces[0].Background)
+                && !Equals(pads[1].BorderBrush, pads[5].BorderBrush),
+                "Все назначенные клавиши выделены заливкой, а выбранная дополнительно отмечена контуром");
+            pads[1].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            var reset = (System.Windows.Controls.Button)window.FindName("K20ResetBinding");
+            var label = (System.Windows.Controls.TextBox)window.FindName("K20BindingLabel");
+            Require(reset.IsEnabled && label.Text == "Следующий трек", "Сброс доступен для сохранённого назначения");
+            reset.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            var afterReset = Settings.Load(settingsPath).Profiles.Single();
+            Require(afterReset.ActionFor(1) is null && afterReset.ActionFor(5) == bindings[5]
+                && afterReset.ActionFor(K20Action.PadKeys) == bindings[K20Action.PadKeys]
+                && afterReset.ActionFor(K20Action.PadKeys + 1) == bindings[K20Action.PadKeys + 1]
+                && action.SelectedValue is K20ActionKind.None && label.Text.Length == 0 && !reset.IsEnabled
+                && Equals(faces[1].Background, faces[0].Background),
+                "Сброс очищает действие, подпись и цвет только выбранной клавиши и сохраняется на диск");
+            action.SelectedValue = K20ActionKind.NextTrack;
+            ((System.Windows.Controls.Button)window.FindName("K20SaveBinding"))
+                .RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            Require(reset.IsEnabled && Equals(faces[1].Background, faces[5].Background),
+                "Новое назначение сразу возвращает цвет и возможность сброса");
+            pads[5].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            navigation.SelectedIndex = 1;
+            window.Dispatcher.Invoke(() => { }, DispatcherPriority.DataBind);
+            action.SelectedValue = K20ActionKind.Key;
+            var shortcut = (System.Windows.Controls.Button)window.FindName("K20BindingShortcut");
+            var bindingValue = (System.Windows.Controls.TextBox)window.FindName("K20BindingValue");
+            Require(shortcut.Visibility == Visibility.Visible && bindingValue.Visibility == Visibility.Collapsed && !bindingValue.IsEnabled,
+                "Назначение клавиш использует запись, поле обычного текста скрыто");
+            var keyboardSource = HwndSource.FromHwnd(new WindowInteropHelper(window).Handle);
+            var f6 = new KeyEventArgs(Keyboard.PrimaryDevice, keyboardSource, 0, Key.F6)
+                { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+            shortcut.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            shortcut.RaiseEvent(f6);
+            Require(f6.Handled && Equals(shortcut.Content, "F6"), "Клавиша записывается сразу по нажатию");
+            var f7 = new KeyEventArgs(Keyboard.PrimaryDevice, keyboardSource, 0, Key.F7)
+                { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+            shortcut.RaiseEvent(f7);
+            Require(!f7.Handled && Equals(shortcut.Content, "F6"), "После записи следующая клавиша не меняет сочетание");
+            action.SelectedValue = K20ActionKind.Launch;
+            Require(shortcut.Visibility == Visibility.Collapsed && bindingValue.Visibility == Visibility.Visible && bindingValue.IsEnabled,
+                "Для запуска приложения путь по-прежнему можно ввести в поле");
+            pads[0].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            pads[5].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            navigation.SelectedIndex = 0;
             string[] pages = ["VolumePage", "AssignmentsPage", "DevicePage", "SettingsPage"];
             string[] files = ["direct-window.png", "assignments-window.png", "device-window.png", "settings-window.png"];
             var views = pages.Select(name => (FrameworkElement)window.FindName(name)).ToArray();
@@ -332,11 +400,26 @@ internal static class Program
             CaptureWindowPage(view, new Size(674, 441), Path.Combine(artifacts, "compact-window.png"));
             Require(window.FindName("ProfilesList") is System.Windows.Controls.ComboBox { Items.Count: 1 },
                 "Окно и начальный профиль отображаются");
+            var about = new AboutDialog();
+            try
+            {
+                var author = (System.Windows.Controls.TextBlock)about.FindName("AuthorSignature");
+                var details = (System.Windows.Controls.Border)about.FindName("AboutDetails");
+                var metadata = FileVersionInfo.GetVersionInfo(typeof(AboutDialog).Assembly.Location);
+                Require(author.Text == "JagerTv08" && metadata.CompanyName == "JagerTv08" &&
+                    metadata.LegalCopyright?.Contains("JagerTv08", StringComparison.Ordinal) == true,
+                    "Имя автора совпадает в диалоге и метаданных сборки");
+                Require(details.Visibility == Visibility.Collapsed, "В обычном окне отображаются сведения о программе");
+                CaptureWindowPage((FrameworkElement)about.Content, new Size(354, 188), Path.Combine(artifacts, "about.png"));
+            }
+            finally
+            {
+                about.Close();
+            }
             var guide = new K20Guide();
             try
             {
-                var profile = Settings.Default().Profiles.Single();
-                guide.Populate(new K20ProfileSelection(profile, profile), 0);
+                guide.Populate(new K20ProfileSelection(initialProfile, initialProfile), 0);
                 Require(guide.FindName("GuideKeys") is System.Windows.Controls.Grid { Children.Count: 18 },
                     "Схема отображает все 18 кнопок K20");
                 var scheme = (FrameworkElement)guide.Content;
