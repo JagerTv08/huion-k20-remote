@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <AssemblyName>HuionVolume</AssemblyName>
+    <ApplicationIcon Condition="Exists('Assets\HuionTablet.ico')">Assets\HuionTablet.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="Assets\HuionTablet.ico" Condition="Exists('Assets\HuionTablet.ico')" />
+    <InternalsVisibleTo Include="HuionVolume.Checks" />
+    <InternalsVisibleTo Include="K20Probe" />
+  </ItemGroup>
+</Project>

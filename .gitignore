@@ -1,0 +1,15 @@
+/artifacts/
+/releases/
+/logs/
+/CURRENT_TASK.md
+/GIT_POLICY.md
+/src/Assets/HuionTablet.ico
+bin/
+obj/
+.vs/
+.env
+.env.*
+*.user
+*.suo
+settings.json
+settings.json.*

@@ -1,0 +1,557 @@
+<Window x:Class="HuionVolume.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:HuionVolume"
+        Title="Пульт громкости HUION" Width="870" Height="662" MinWidth="690" MinHeight="480"
+        WindowStartupLocation="CenterScreen" Background="#1B1F25"
+        Foreground="#ECF0F4" FontFamily="Segoe UI" FontSize="13" UseLayoutRounding="True">
+    <Window.Resources>
+        <SolidColorBrush x:Key="Sidebar" Color="#21272F"/>
+        <SolidColorBrush x:Key="Panel" Color="#272E36"/>
+        <SolidColorBrush x:Key="Inset" Color="#20262D"/>
+        <SolidColorBrush x:Key="Outline" Color="#3D4853"/>
+        <SolidColorBrush x:Key="Text" Color="#ECF0F4"/>
+        <SolidColorBrush x:Key="Muted" Color="#B2BECA"/>
+        <SolidColorBrush x:Key="Accent" Color="#94DAED"/>
+
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource Panel}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Outline}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="18"/>
+            <Setter Property="Margin" Value="0,0,0,13"/>
+        </Style>
+
+        <Style x:Key="PageTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="27"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,0,0,15"/>
+        </Style>
+
+        <Style x:Key="NavIcon" TargetType="Path">
+            <Setter Property="Width" Value="17"/>
+            <Setter Property="Height" Value="17"/>
+            <Setter Property="Margin" Value="0,0,10,0"/>
+            <Setter Property="Stretch" Value="Uniform"/>
+            <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
+            <Setter Property="StrokeThickness" Value="1.45"/>
+            <Setter Property="StrokeStartLineCap" Value="Round"/>
+            <Setter Property="StrokeEndLineCap" Value="Round"/>
+            <Setter Property="StrokeLineJoin" Value="Round"/>
+        </Style>
+
+        <Style TargetType="ListBoxItem">
+            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            <Setter Property="Padding" Value="12,10"/>
+            <Setter Property="Margin" Value="0,0,0,3"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="NavSurface" Background="Transparent" BorderBrush="Transparent"
+                                BorderThickness="1" CornerRadius="7" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="NavSurface" Property="Background" Value="#35414C"/>
+                                <Setter Property="Foreground" Value="{StaticResource Text}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="NavSurface" Property="Background" Value="#303B45"/>
+                                <Setter TargetName="NavSurface" Property="BorderBrush" Value="#455764"/>
+                                <Setter Property="Foreground" Value="{StaticResource Accent}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="TrackPage" TargetType="RepeatButton">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="ScrollBar">
+            <Setter Property="Width" Value="12"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Track x:Name="PART_Track" IsDirectionReversed="True">
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton Command="ScrollBar.PageUpCommand" Style="{StaticResource TrackPage}"/>
+                            </Track.DecreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb MinHeight="20">
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Border Background="#617282" CornerRadius="3" Margin="4,2,2,2"/>
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton Command="ScrollBar.PageDownCommand" Style="{StaticResource TrackPage}"/>
+                            </Track.IncreaseRepeatButton>
+                        </Track>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="PageScroll" TargetType="ScrollViewer">
+            <Setter Property="HorizontalScrollBarVisibility" Value="Disabled"/>
+            <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+            <Setter Property="Padding" Value="24,19,21,5"/>
+            <Setter Property="Visibility" Value="Collapsed"/>
+        </Style>
+
+        <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Foreground" Value="#17262D"/>
+            <Setter Property="Background" Value="{StaticResource Accent}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Accent}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style x:Key="K20Choice" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            <Setter Property="Margin" Value="0,0,6,6"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Chip" CornerRadius="5" Padding="8,5" Background="{StaticResource Inset}"
+                                BorderBrush="{StaticResource Outline}" BorderThickness="1">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chip" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Chip" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                                <Setter TargetName="Chip" Property="Background" Value="#30454F"/>
+                                <Setter Property="Foreground" Value="{StaticResource Text}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid Background="#1B1F25" ClipToBounds="True">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="180"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <Border Background="{StaticResource Sidebar}" BorderBrush="{StaticResource Outline}" BorderThickness="0,0,1,0">
+            <DockPanel Margin="12,18,12,13">
+                <Grid DockPanel.Dock="Top" Margin="5,0,0,23">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="34"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <Grid Width="30" Height="30" VerticalAlignment="Center" HorizontalAlignment="Left" IsHitTestVisible="False">
+                        <Border Background="#315362" CornerRadius="7"/>
+                        <TextBlock Text="K" FontWeight="SemiBold" Foreground="{StaticResource Accent}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Image Source="{Binding Icon, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                    </Grid>
+                    <StackPanel Grid.Column="1" Margin="7,0,0,0">
+                        <TextBlock Text="Пульт HUION" FontSize="16" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="K20Mode" Text="Keydial Mini K20" Style="{StaticResource Caption}" Margin="0,2,0,0"/>
+                    </StackPanel>
+                </Grid>
+                <Button x:Name="StartupButton" DockPanel.Dock="Bottom" Content="Автозапуск" Visibility="Collapsed"
+                        Click="ToggleStartup_Click" FontSize="12" Margin="0,10,0,0" ToolTip="Запускать пульт в трее с Windows"/>
+
+                <ListBox x:Name="Navigation" SelectedIndex="0" Background="Transparent" BorderThickness="0" Padding="0"
+                         AutomationProperties.Name="Разделы пульта" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBoxItem x:Name="NavVolume" AutomationProperties.Name="Громкость">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource NavIcon}" Data="M 1,7 L 5,7 L 9,3 L 9,15 L 5,11 L 1,11 Z M 12,6 C 14,7 14,11 12,12 M 14,4 C 18,7 18,11 14,14"/>
+                            <TextBlock Text="Громкость"/>
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem x:Name="NavAssignments" Visibility="Collapsed" AutomationProperties.Name="Назначения">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource NavIcon}" Data="M 1,1 H7 V7 H1 Z M11,1 H17 V7 H11 Z M1,11 H7 V17 H1 Z M11,11 H17 V17 H11 Z"/>
+                            <TextBlock Text="Назначения"/>
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem x:Name="NavDevice" Visibility="Collapsed" AutomationProperties.Name="Устройство">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource NavIcon}" Data="M 4,1 H14 Q17,1 17,4 V14 Q17,17 14,17 H4 Q1,17 1,14 V4 Q1,1 4,1 Z M6,6 H12 M6,9 H12 M6,12 H9"/>
+                            <TextBlock Text="Устройство"/>
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem x:Name="NavSettings" AutomationProperties.Name="Параметры">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource NavIcon}" Data="M1,4 H17 M1,9 H17 M1,14 H17 M6,1 V7 M12,6 V12 M7,11 V17"/>
+                            <TextBlock Text="Параметры"/>
+                        </StackPanel>
+                    </ListBoxItem>
+                </ListBox>
+            </DockPanel>
+        </Border>
+
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <Border BorderBrush="{StaticResource Outline}" BorderThickness="0,0,0,1" Padding="24,11,23,11">
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <StackPanel HorizontalAlignment="Stretch">
+                        <TextBlock x:Name="ProfilesCaption" Text="Профиль" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis"
+                                   Margin="0,0,0,4"/>
+                        <ComboBox x:Name="ProfilesList" DisplayMemberPath="Name" SelectedValuePath="Id" Height="34"
+                                  Margin="0,0,10,0" SelectionChanged="ProfilesList_SelectionChanged"
+                                  AutomationProperties.Name="Управляемое приложение"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom">
+                        <Button Content="Добавить профиль" Click="AddProfile_Click" Margin="0,0,7,0"/>
+                        <Button Click="HideToTray_Click" AutomationProperties.Name="В трей" ToolTip="Скрыть окно в трей" Padding="10,6">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="M2,9 H14 M8,1 V6 M5,4 L8,7 L11,4" Width="13" Height="12" Stretch="Uniform"
+                                      Stroke="{StaticResource Muted}" StrokeThickness="1.4" Margin="0,0,6,0"/>
+                                <TextBlock Text="В трей"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <Grid Grid.Row="1">
+                <ScrollViewer x:Name="VolumePage">
+                    <ScrollViewer.Style>
+                        <Style TargetType="ScrollViewer" BasedOn="{StaticResource PageScroll}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsSelected, ElementName=NavVolume}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ScrollViewer.Style>
+                    <StackPanel>
+                        <TextBlock Text="Громкость" Style="{StaticResource PageTitle}"/>
+                        <Border Style="{StaticResource Card}" Padding="21,15,21,17">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock x:Name="VolumeValue" Text="—" FontSize="64" FontWeight="SemiBold"
+                                                   AutomationProperties.Name="Текущая громкость"/>
+                                        <TextBlock x:Name="AudioStatus" Text="Поиск аудиосеанса…" Style="{StaticResource Caption}"
+                                                   TextWrapping="Wrap" Margin="1,0,8,2"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                            <Button Content="−" Width="46" FontSize="18" Click="Decrease_Click" AutomationProperties.Name="Тише"/>
+                                            <Button Content="+" Width="46" FontSize="18" Margin="7,0,0,0"
+                                                    Click="Increase_Click" AutomationProperties.Name="Громче"/>
+                                        </StackPanel>
+                                        <Button x:Name="MuteButton" Content="Выключить звук" Margin="0,8,0,0" HorizontalAlignment="Right"
+                                                Click="ToggleMute_Click" Visibility="Collapsed"/>
+                                    </StackPanel>
+                                </Grid>
+                                <ProgressBar x:Name="VolumeBar" Height="8" Margin="0,14,0,16" Maximum="100"
+                                             Background="{StaticResource Inset}" Foreground="{StaticResource Accent}" BorderThickness="0">
+                                    <ProgressBar.Template>
+                                        <ControlTemplate TargetType="ProgressBar">
+                                            <Border Background="{TemplateBinding Background}" CornerRadius="4">
+                                                <Grid x:Name="PART_Track">
+                                                    <Border x:Name="PART_Indicator" Background="{TemplateBinding Foreground}"
+                                                            HorizontalAlignment="Left" CornerRadius="4"/>
+                                                </Grid>
+                                            </Border>
+                                        </ControlTemplate>
+                                    </ProgressBar.Template>
+                                </ProgressBar>
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <TextBlock Text="Точное значение" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBox x:Name="ExactVolume" Width="55" MaxLength="3" HorizontalContentAlignment="Center"
+                                                 AutomationProperties.Name="Точная громкость в процентах"/>
+                                        <TextBlock Text="%" VerticalAlignment="Center" Foreground="{StaticResource Muted}" Margin="6,0,10,0"/>
+                                        <Button Content="Установить" Click="SetVolume_Click" Style="{StaticResource Primary}"/>
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                        <Border x:Name="RoutingPanel" Style="{StaticResource Card}" Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock Text="Автопрофили и звук" Style="{StaticResource Section}" Margin="0,0,0,8"/>
+                                <CheckBox x:Name="AutoProfiles" Content="Переключать назначения под активное окно" Margin="0,0,0,9"/>
+                                <TextBlock Text="За каким приложением закрепить звук" Style="{StaticResource Caption}"/>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="Сохранить выбор" Click="SaveRouting_Click" Margin="8,0,0,0"/>
+                                    <ComboBox x:Name="PinnedAudio" DisplayMemberPath="Label" SelectedValuePath="Id" Height="30"
+                                              AutomationProperties.Name="Закреплённое приложение для звука"/>
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+                <ScrollViewer x:Name="AssignmentsPage">
+                    <ScrollViewer.Style>
+                        <Style TargetType="ScrollViewer" BasedOn="{StaticResource PageScroll}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsSelected, ElementName=NavAssignments}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ScrollViewer.Style>
+                    <StackPanel>
+                        <TextBlock Text="Назначения" Style="{StaticResource PageTitle}"/>
+                        <Border x:Name="K20ActionsPanel" Style="{StaticResource Card}" Visibility="Collapsed">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="210"/><ColumnDefinition Width="22"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Нажмите на кнопку или колесо" Style="{StaticResource Caption}" Margin="0,0,0,10"/>
+                                    <local:K20AssignmentMap x:Name="K20DeviceMap" Width="210" Height="331"/>
+                                    <Button Content="Определить нажатием" Click="LearnK20Button_Click" Margin="0,12,0,0"
+                                            ToolTip="Нажмите кнопку на самом K20, чтобы выбрать её на схеме"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock x:Name="K20SelectedLabel" FontSize="21" FontWeight="SemiBold" Margin="0,0,0,10"
+                                               AutomationProperties.LiveSetting="Polite"/>
+                                    <StackPanel x:Name="K20WheelTargets" Visibility="Collapsed" Margin="0,0,0,6">
+                                        <TextBlock Text="Режим колеса" Style="{StaticResource Caption}"/>
+                                        <ComboBox x:Name="K20EditorMode" Height="33" Margin="0,0,0,7"
+                                                  SelectionChanged="K20EditorMode_Changed" AutomationProperties.Name="Режим колеса для назначения"/>
+                                        <UniformGrid Columns="2">
+                                            <RadioButton x:Name="K20WheelLeft" Content="← Влево" Tag="0" GroupName="K20Direction"
+                                                         Click="K20WheelDirection_Click" Style="{StaticResource K20Choice}"/>
+                                            <RadioButton x:Name="K20WheelRight" Content="Вправо →" Tag="1" GroupName="K20Direction"
+                                                         Click="K20WheelDirection_Click" Style="{StaticResource K20Choice}"/>
+                                        </UniformGrid>
+                                    </StackPanel>
+                                    <UniformGrid x:Name="K20QuickTargets" Columns="3" Visibility="Collapsed" Margin="0,0,0,6">
+                                        <RadioButton Content="1" Tag="0" GroupName="K20Quick" Style="{StaticResource K20Choice}" Click="K20QuickSlot_Click" AutomationProperties.Name="Быстрое меню, пункт 1"/>
+                                        <RadioButton Content="2" Tag="1" GroupName="K20Quick" Style="{StaticResource K20Choice}" Click="K20QuickSlot_Click" AutomationProperties.Name="Быстрое меню, пункт 2"/>
+                                        <RadioButton Content="3" Tag="2" GroupName="K20Quick" Style="{StaticResource K20Choice}" Click="K20QuickSlot_Click" AutomationProperties.Name="Быстрое меню, пункт 3"/>
+                                        <RadioButton Content="4" Tag="3" GroupName="K20Quick" Style="{StaticResource K20Choice}" Click="K20QuickSlot_Click" AutomationProperties.Name="Быстрое меню, пункт 4"/>
+                                        <RadioButton Content="5" Tag="4" GroupName="K20Quick" Style="{StaticResource K20Choice}" Click="K20QuickSlot_Click" AutomationProperties.Name="Быстрое меню, пункт 5"/>
+                                        <RadioButton Content="6" Tag="5" GroupName="K20Quick" Style="{StaticResource K20Choice}" Click="K20QuickSlot_Click" AutomationProperties.Name="Быстрое меню, пункт 6"/>
+                                    </UniformGrid>
+                                    <TextBlock Text="Действие" Style="{StaticResource Caption}"/>
+                                    <ComboBox x:Name="K20BindingAction" DisplayMemberPath="Label" SelectedValuePath="Kind"
+                                              SelectionChanged="K20BindingAction_Changed" Height="33" Margin="0,0,0,10"
+                                              AutomationProperties.Name="Назначение"/>
+                                    <TextBlock Text="Подпись на схеме и в меню" Style="{StaticResource Caption}"/>
+                                    <TextBox x:Name="K20BindingLabel" MaxLength="55" Margin="0,0,0,10"
+                                             AutomationProperties.Name="Подпись назначения"/>
+                                    <TextBlock x:Name="K20BindingHint" Style="{StaticResource Caption}" TextWrapping="Wrap" Visibility="Collapsed"/>
+                                    <TextBox x:Name="K20BindingValue" MaxLength="512" Margin="0,0,0,10" Visibility="Collapsed"
+                                             AutomationProperties.Name="Клавиша, сочетание или путь к приложению"/>
+                                    <Button x:Name="K20BrowseAction" Content="Выбрать .exe" Click="BrowseK20Action_Click" Margin="0,0,0,10"
+                                            HorizontalAlignment="Left" Visibility="Collapsed"/>
+                                    <Button Content="Сохранить назначение" Click="SaveK20Action_Click" Style="{StaticResource Primary}"
+                                            HorizontalAlignment="Left"/>
+                                    <Button Content="Настроить быстрое меню" Click="K20QuickEditor_Click"
+                                            HorizontalAlignment="Left" Margin="0,15,0,0"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="Схема и меню" Style="{StaticResource Section}" Margin="0,0,0,8"/>
+                                <TextBlock Text="Один щелчок центра меняет режим. Двойной выключает звук. Удержание открывает схему."
+                                           Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,11"/>
+                                <WrapPanel>
+                                    <Button Content="Схема кнопок" Click="ShowGuide_Click" Margin="0,0,8,0"/>
+                                    <Button Content="Быстрое меню" Click="ShowQuickMenu_Click"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+                <ScrollViewer x:Name="DevicePage">
+                    <ScrollViewer.Style>
+                        <Style TargetType="ScrollViewer" BasedOn="{StaticResource PageScroll}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsSelected, ElementName=NavDevice}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ScrollViewer.Style>
+                    <StackPanel>
+                        <TextBlock Text="Устройство" Style="{StaticResource PageTitle}"/>
+                        <Border x:Name="DirectSettingsPanel" Style="{StaticResource Card}" Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock Text="Светодиод и сон K20" Style="{StaticResource Section}" Margin="0,0,0,10"/>
+                                <CheckBox x:Name="FollowVolume" Content="Кратко показывать громкость светодиодом" Margin="0,0,0,12"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="14" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="14" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Яркость в покое" Style="{StaticResource Caption}"/>
+                                        <ComboBox x:Name="ManualBrightness" Height="30" AutomationProperties.Name="Яркость в покое"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Возврат, сек." Style="{StaticResource Caption}"/>
+                                        <TextBox x:Name="FeedbackSeconds" MaxLength="4" AutomationProperties.Name="Возврат к яркости покоя в секундах"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="4">
+                                        <TextBlock Text="Время до сна" Style="{StaticResource Caption}"/>
+                                        <ComboBox x:Name="DeviceSleep" Height="30" AutomationProperties.Name="Время до сна"/>
+                                    </StackPanel>
+                                </Grid>
+                                <DockPanel Margin="0,10,0,0">
+                                    <Button DockPanel.Dock="Right" Content="Применить к K20" Click="SaveK20_Click"/>
+                                    <TextBlock x:Name="K20HardwareStatus" Style="{StaticResource Caption}" VerticalAlignment="Center"
+                                               Text="Ожидаю подключения K20."/>
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="Обслуживание" Style="{StaticResource Section}" Margin="0,0,0,10"/>
+                                <WrapPanel>
+                                    <Button Content="Диагностика K20" Click="Diagnostics_Click" Margin="0,0,8,4"/>
+                                    <Button Content="Сбросить настройки K20…" Click="RestoreK20_Click" Margin="0,0,0,4"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+                <ScrollViewer x:Name="SettingsPage">
+                    <ScrollViewer.Style>
+                        <Style TargetType="ScrollViewer" BasedOn="{StaticResource PageScroll}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsSelected, ElementName=NavSettings}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ScrollViewer.Style>
+                    <StackPanel>
+                        <TextBlock Text="Параметры" Style="{StaticResource PageTitle}"/>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="Профиль" Style="{StaticResource Section}" Margin="0,0,0,10"/>
+                                <Grid Margin="0,0,0,11">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="13"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Название" Style="{StaticResource Caption}"/>
+                                        <TextBox x:Name="ProfileName" MaxLength="55" AutomationProperties.Name="Название профиля"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Приложение .exe" Style="{StaticResource Caption}"/>
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Content="Обзор…" Click="BrowseExecutable_Click" Margin="7,0,0,0"/>
+                                            <TextBox x:Name="Executable" AutomationProperties.Name="Исполняемый файл"/>
+                                        </DockPanel>
+                                    </StackPanel>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,11">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock x:Name="FastStepLabel" Text="Шаг колеса, п. п." Style="{StaticResource Caption}"/>
+                                        <TextBox x:Name="Step" MaxLength="3" AutomationProperties.Name="Шаг колеса в процентных пунктах"/>
+                                    </StackPanel>
+                                    <StackPanel x:Name="SlowStepPanel" Grid.Column="2" Visibility="Collapsed">
+                                        <TextBlock Text="Медленный шаг, п. п." Style="{StaticResource Caption}"/>
+                                        <TextBox x:Name="SlowStep" MaxLength="3" AutomationProperties.Name="Медленный шаг колеса"/>
+                                    </StackPanel>
+                                </Grid>
+                                <Grid x:Name="WheelModePanel" Margin="0,0,0,11" Visibility="Collapsed">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Режим колеса" Style="{StaticResource Caption}"/>
+                                        <ComboBox x:Name="DialMode" Height="33" AutomationProperties.Name="Режим колеса"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Чувствительность" Style="{StaticResource Caption}"/>
+                                        <ComboBox x:Name="DialSensitivity" Height="33" AutomationProperties.Name="Чувствительность колеса"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <TextBlock Text="Экранная шкала" Style="{StaticResource Caption}"/>
+                                <WrapPanel Margin="0,0,0,11">
+                                    <CheckBox x:Name="ShowOverlay" Content="Показывать" VerticalAlignment="Center" Margin="0,0,14,4"
+                                              Checked="ShowOverlay_Changed" Unchecked="ShowOverlay_Changed"/>
+                                    <Button Click="ChooseColor_Click" AutomationProperties.Name="Выбрать цвет" Margin="0,0,7,4">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Border x:Name="ColorSwatch" Width="15" Height="15" CornerRadius="4" Margin="0,0,7,0"/>
+                                            <TextBlock x:Name="ColorValue"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Content="Предпросмотр" Click="Preview_Click" Margin="0,0,0,4"/>
+                                </WrapPanel>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="Сохранить профиль" Click="SaveProfile_Click"
+                                            Style="{StaticResource Primary}" Margin="8,0,0,0"/>
+                                    <Button x:Name="DeleteProfile" DockPanel.Dock="Left" Content="Удалить профиль"
+                                            Click="DeleteProfile_Click" HorizontalAlignment="Left"/>
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border x:Name="SupportPanel" Style="{StaticResource Card}" Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock Text="Резервная копия и горячая клавиша" Style="{StaticResource Section}" Margin="0,0,0,10"/>
+                                <WrapPanel Margin="0,0,0,8">
+                                    <Button Content="Экспорт…" Click="ExportSettings_Click" Margin="0,0,8,4"/>
+                                    <Button Content="Импорт…" Click="ImportSettings_Click" Margin="0,0,0,4"/>
+                                </WrapPanel>
+                                <TextBlock Text="Горячая клавиша открытия пульта" Style="{StaticResource Caption}"/>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="Сохранить клавишу" Click="SaveWindowShortcut_Click" Margin="8,0,0,0"/>
+                                    <TextBox x:Name="WindowShortcut" MaxLength="55" AutomationProperties.Name="Горячая клавиша открытия пульта"/>
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border x:Name="DriverSettingsPanel" Style="{StaticResource Card}" Margin="0">
+                            <Expander Foreground="{StaticResource Text}">
+                                <Expander.Header>
+                                    <TextBlock Text="Горячие клавиши и подключение колеса" Style="{StaticResource Section}"/>
+                                </Expander.Header>
+                                <StackPanel Margin="1,12,0,0">
+                                    <TextBlock Style="{StaticResource Caption}"
+                                               Text="В HuionTablet выберите «Настроить функцию» для колеса и назначьте комбинации для обоих направлений. Нажатие на колесо переключает функции Huion. Для смены профиля пульта назначьте отдельную кнопку K20."/>
+                                    <UniformGrid Columns="3" Margin="0,7,0,10">
+                                        <StackPanel Margin="0,0,8,0">
+                                            <TextBlock Text="По часовой стрелке" Style="{StaticResource Caption}"/>
+                                            <TextBox x:Name="LouderKey" AutomationProperties.Name="Сочетание для увеличения громкости"/>
+                                        </StackPanel>
+                                        <StackPanel Margin="0,0,8,0">
+                                            <TextBlock Text="Против часовой стрелки" Style="{StaticResource Caption}"/>
+                                            <TextBox x:Name="QuieterKey" AutomationProperties.Name="Сочетание для уменьшения громкости"/>
+                                        </StackPanel>
+                                        <StackPanel>
+                                            <TextBlock Text="Следующий профиль" Style="{StaticResource Caption}"/>
+                                            <TextBox x:Name="NextKey" AutomationProperties.Name="Сочетание для следующего профиля"/>
+                                        </StackPanel>
+                                    </UniformGrid>
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="Сохранить клавиши" Click="SaveHotkeys_Click"/>
+                                        <TextBlock x:Name="HotkeyStatus" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                </StackPanel>
+                            </Expander>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+            <Border Grid.Row="2" Padding="24,8,20,9" BorderBrush="{StaticResource Outline}" BorderThickness="0,1,0,0">
+                <DockPanel>
+                    <Ellipse x:Name="LinkDot" Width="7" Height="7" Fill="{StaticResource Muted}" Margin="0,0,9,0"
+                             VerticalAlignment="Center" Visibility="Collapsed"/>
+                    <TextBlock x:Name="StatusLine" Foreground="{StaticResource Muted}" TextWrapping="Wrap" FontSize="12"
+                               VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" MinHeight="17"/>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>
