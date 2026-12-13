@@ -4,7 +4,7 @@
         Title="Быстрое меню K20" Width="390" SizeToContent="Height"
         WindowStyle="ToolWindow" ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False"
         WindowStartupLocation="CenterScreen" Topmost="True"
-        Background="{StaticResource Canvas}" Foreground="{StaticResource Text}" FontFamily="Segoe UI">
+        Background="{DynamicResource Canvas}" Foreground="{DynamicResource Text}" FontFamily="Segoe UI">
     <StackPanel Margin="16">
         <DockPanel Margin="0,0,0,10">
             <Button Content="Закрыть" Click="Hide_Click" DockPanel.Dock="Right" Margin="6,0,0,0"/>

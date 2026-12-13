@@ -13,6 +13,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Forms = System.Windows.Forms;
@@ -29,15 +30,18 @@ public partial class MainWindow : Window
     private K20QuickMenu? quickMenu;
     private readonly AudioMuteToggle audioMute = new();
     private readonly K20CenterGesture centerGesture = new(TimeProvider.System);
+    private readonly K20PadGestures padGestures = new(TimeProvider.System);
     private readonly K20WheelSpeed wheelSpeed = new(TimeProvider.System);
     private readonly ForegroundApplication foreground = new();
     private readonly DispatcherTimer centerTimer = new() { Interval = TimeSpan.FromMilliseconds(25) };
+    private readonly DispatcherTimer padTimer = new() { Interval = TimeSpan.FromMilliseconds(25) };
     private K20ProfileSelection? lastRouting;
     private readonly Forms.NotifyIcon tray;
     private readonly Icon? trayIcon;
     private static readonly Uri BrandIcon = new("pack://application:,,,/HuionVolume;component/Assets/HuionTablet.ico");
     private GlobalHotkeys? hotkeys;
     private Settings settings;
+    private HuionTheme theme = null!;
     private bool rendering;
     private bool closing;
     private string? loadError;
@@ -49,12 +53,10 @@ public partial class MainWindow : Window
     private int k20BindingIndex;
     private bool syncingK20EditorMode;
     private bool learnK20Button;
-    private bool recordingK20Shortcut;
-    private string k20Shortcut = "";
+    private K20ChainStep[]? k20Chain;
     private K20HardwareState? lastHardware;
 
     private record ActionChoice(K20ActionKind Kind, string Label);
-    private record PinChoice(Guid Id, string Label);
     private sealed record WheelVolumeBatch(Profile Profile, WheelVolumeSteps Steps);
     private static readonly ActionChoice[] K20Choices = Enum.GetValues<K20ActionKind>()
         .Select(kind => new ActionChoice(kind, K20Action.LabelFor(kind))).ToArray();
@@ -72,6 +74,7 @@ public partial class MainWindow : Window
     {
         this.settingsPath = settingsPath;
         settings = LoadSettings();
+        ApplyTheme();
         InitializeComponent();
         AttachBrandMark();
         overlay = new VolumeOverlay();
@@ -80,6 +83,7 @@ public partial class MainWindow : Window
             directInputStop = new CancellationTokenSource();
             guide = new K20Guide();
             centerTimer.Tick += async (_, _) => await HandleCenterAction(centerGesture.Tick());
+            padTimer.Tick += async (_, _) => await RunPadActions(padGestures.Tick());
             MuteButton.Visibility = Visibility.Visible;
             RoutingPanel.Visibility = Visibility.Visible;
             SlowStepPanel.Visibility = Visibility.Visible;
@@ -123,7 +127,7 @@ public partial class MainWindow : Window
 
         SourceInitialized += (_, _) =>
         {
-            EnableDarkWindowFrame(this);
+            ApplyWindowFrame(this);
             if (directInputStop is { } stop)
             {
                 Report("Подключаю K20 напрямую по USB…");
@@ -209,7 +213,7 @@ public partial class MainWindow : Window
         if (quickMenu?.IsVisible == true && lastRouting?.Buttons != selection.Buttons)
             quickMenu.UpdateSlots(selection.Buttons);
         lastRouting = selection;
-        ProfilesCaption.Text = selection.Buttons.Id == selection.Audio.Id
+        ProfilesCaption.Text = selection.Buttons.Id == selection.Audio.Id && selection.Buttons.Executable == selection.Audio.Executable
             ? "Профиль"
             : $"Кнопки · {selection.Buttons.Name}    Звук · {selection.Audio.Name}";
         ProfilesCaption.ToolTip = ProfilesCaption.Text;
@@ -242,7 +246,10 @@ public partial class MainWindow : Window
             if (loadError is not null && File.Exists(settingsPath) && !File.Exists(settingsPath + ".backup"))
                 File.Copy(settingsPath, settingsPath + ".backup");
             proposed.Save(settingsPath);
+            var previousStyle = Appearance;
             settings = proposed;
+            if (Appearance != previousStyle)
+                RefreshTheme();
             loadError = null;
             return true;
         }
@@ -267,6 +274,7 @@ public partial class MainWindow : Window
             DialMode.SelectedIndex = Active.RadialMode ? 1 : Active.DialEnabled ? 0 : 2;
             DialSensitivity.SelectedItem = Active.DialSensitivity;
             UpdateColor(Active.Color);
+            UpdateProfileColorControl();
             DeleteProfile.IsEnabled = settings.Profiles.Length > 1;
             ShowOverlay.IsChecked = settings.ShowOverlay;
             LouderKey.Text = settings.Keys.Up;
@@ -279,9 +287,7 @@ public partial class MainWindow : Window
             WindowShortcut.Text = hardware.WindowShortcut ?? "";
             DeviceSleep.SelectedIndex = hardware.SleepOption is int sleep ? sleep + 1 : 0;
             AutoProfiles.IsChecked = hardware.AutoProfiles;
-            PinnedAudio.ItemsSource = new[] { new PinChoice(Guid.Empty, "Звук текущего профиля") }
-                .Concat(settings.Profiles.Select(item => new PinChoice(item.Id, item.Name))).ToArray();
-            PinnedAudio.SelectedValue = hardware.PinnedAudioId ?? Guid.Empty;
+            RefreshAudioPins();
             if (directInputStop is not null)
             {
                 RenderK20Binding();
@@ -300,6 +306,37 @@ public partial class MainWindow : Window
         ColorValue.Text = value;
         ColorSwatch.Background = VolumeOverlay.BrushFor(value);
     }
+
+    private K20PickerStyle Appearance => settings.K20?.PickerStyle ?? K20PickerStyle.Default;
+
+    private void ApplyTheme()
+    {
+        theme = new HuionTheme(Appearance);
+        theme.Apply(System.Windows.Application.Current.Resources);
+    }
+
+    private void RefreshTheme()
+    {
+        ApplyTheme();
+        UpdateProfileColorControl();
+        VolumeBar.Foreground = new SolidColorBrush(VolumeAccent((lastRouting?.Audio ?? Active).Color));
+        ApplyWindowFrame(this);
+        if (quickMenu is not null)
+            ApplyWindowFrame(quickMenu);
+        var oldMenu = tray.ContextMenuStrip;
+        tray.ContextMenuStrip = CreateTrayMenu(directInputStop is not null);
+        oldMenu?.Dispose();
+    }
+
+    private void UpdateProfileColorControl()
+    {
+        ProfileOverlayColor.IsEnabled = Appearance.AccentColor is null;
+        ProfileOverlayColor.ToolTip = ProfileOverlayColor.IsEnabled
+            ? "Цвет шкалы текущего профиля" : "Цвет шкалы задан в общем оформлении";
+    }
+
+    private System.Windows.Media.Color VolumeAccent(string profileColor) =>
+        Appearance.AccentColor is null ? theme.LegibleColor(profileColor) : theme.Accent;
 
     private void Report(string message) => StatusLine.Text = message;
 
@@ -320,7 +357,7 @@ public partial class MainWindow : Window
         {
             if (ReferenceEquals(pendingWheelVolume, wheelBatch))
                 pendingWheelVolume = null;
-            if (closing)
+            if (closing || wheelBatch is not null && profile != ResolveProfiles().Audio)
                 return;
 
             var result = await Task.Run(() => operation(profile.Executable));
@@ -334,7 +371,8 @@ public partial class MainWindow : Window
                 k20Feedback.ShowVolume(muteChange && result.IsMuted);
             UpdateK20Request();
             VolumeValue.Text = result.Minimum.HasValue ? result.Display : "—";
-            VolumeBar.Foreground = VolumeOverlay.BrushFor(profile.Color);
+            var accent = VolumeAccent(profile.Color);
+            VolumeBar.Foreground = new SolidColorBrush(accent);
             VolumeBar.Value = result.IsMuted ? 0 : result.Maximum ?? 0;
             MuteButton.IsEnabled = result.Levels.Count > 0;
             MuteButton.Content = result.IsMuted ? "Включить звук" : "Выключить звук";
@@ -347,7 +385,7 @@ public partial class MainWindow : Window
                 _ => "Громкость приложения в Windows"
             };
             if (show && settings.ShowOverlay)
-                overlay.Present(profile.Name, profile.Color,
+                overlay.Present(profile.Name, accent,
                     result.IsMuted ? "Без звука" : result.Minimum.HasValue ? result.Display : "Нет звука",
                     result.IsMuted ? 0 : result.Maximum ?? 0);
         }
@@ -363,7 +401,7 @@ public partial class MainWindow : Window
             MuteButton.IsEnabled = false;
             AudioStatus.Text = "Служба звука Windows недоступна.";
             if (show && settings.ShowOverlay)
-                overlay.Present(profile.Name, profile.Color, "Звук недоступен", 0);
+                overlay.Present(profile.Name, VolumeAccent(profile.Color), "Звук недоступен", 0);
         }
         finally
         {
@@ -454,12 +492,13 @@ public partial class MainWindow : Window
 
     private async void SaveRouting_Click(object sender, RoutedEventArgs args)
     {
-        if (PinnedAudio.SelectedValue is not Guid pin)
+        if (PinnedAudio.SelectedItem is not K20AudioChoice pin)
             return;
         var preferences = (settings.K20 ?? K20Preferences.Default) with
         {
             AutoProfiles = AutoProfiles.IsChecked == true,
-            PinnedAudioId = pin == Guid.Empty ? null : pin
+            PinnedAudioId = pin.ProfileId,
+            PinnedAudioExecutable = pin.Executable
         };
         if (Save(settings with { K20 = preferences }))
         {
@@ -496,6 +535,7 @@ public partial class MainWindow : Window
         bool wheelSlot = IsEditingK20Wheel;
         K20SelectedLabel.Text = wheelSlot ? "Колесо"
             : menuSlot ? $"Быстрое меню · {index - K20Action.AssignmentCount + 1}" : $"Кнопка {index + 1}";
+        K20PadTargets.Visibility = IsEditingK20Pad ? Visibility.Visible : Visibility.Collapsed;
         K20WheelTargets.Visibility = wheelSlot ? Visibility.Visible : Visibility.Collapsed;
         K20QuickTargets.Visibility = menuSlot ? Visibility.Visible : Visibility.Collapsed;
         if (wheelSlot)
@@ -513,17 +553,24 @@ public partial class MainWindow : Window
                 ((RadioButton)K20QuickTargets.Children[slot]).IsChecked = index == K20Action.AssignmentCount + slot;
         }
 
-        var binding = Active.ActionFor(index);
+        var binding = IsEditingK20Hold ? Active.HoldActionFor(index) : Active.ActionFor(index);
         K20DeviceMap.Present(Active, index);
         K20ResetBinding.Visibility = IsEditingK20Pad ? Visibility.Visible : Visibility.Collapsed;
-        K20ResetBinding.IsEnabled = IsEditingK20Pad && binding is not null;
+        K20ResetBinding.IsEnabled = IsEditingK20Pad && (Active.ActionFor(index) is not null || Active.HoldActionFor(index) is not null);
         K20BindingAction.ItemsSource = menuSlot ? K20QuickChoices : K20Choices;
         K20BindingAction.SelectedValue = binding?.Kind ?? K20ActionKind.None;
-        k20Shortcut = binding is { Kind: K20ActionKind.Key } ? binding.Value : "";
+        K20BindingShortcut.Shortcut = binding is { Kind: K20ActionKind.Key } ? binding.Value : "";
         K20BindingValue.Text = binding is { Kind: not K20ActionKind.Key } ? binding.Value : "";
-        SetK20ShortcutRecording(false);
+        if (binding is { Kind: K20ActionKind.MicrophoneMute })
+            LoadK20Microphones(binding.Value);
+        k20Chain = binding?.Steps;
+        RefreshChainSummary();
         K20BindingLabel.Text = binding?.Label ?? "";
     }
+
+    private bool IsEditingK20Hold => IsEditingK20Pad && K20PadHold.IsChecked == true;
+
+    private void K20PadGesture_Click(object sender, RoutedEventArgs args) => RenderK20Binding();
 
     private void K20EditorMode_Changed(object sender, SelectionChangedEventArgs args)
     {
@@ -544,78 +591,28 @@ public partial class MainWindow : Window
 
     private void K20BindingAction_Changed(object sender, SelectionChangedEventArgs args)
     {
-        if (K20BindingValue is null || K20BindingHint is null || K20BrowseAction is null || K20BindingShortcut is null)
+        if (K20ChainEditor is null)
             return;
         var action = new K20Action(K20BindingAction.SelectedValue is K20ActionKind kind ? kind : K20ActionKind.None);
         bool isShortcut = action.Kind == K20ActionKind.Key;
-        SetK20ShortcutRecording(false);
+        K20BindingShortcut.Shortcut = "";
         K20BindingShortcut.Visibility = isShortcut ? Visibility.Visible : Visibility.Collapsed;
         K20BindingValue.IsEnabled = action.NeedsValue && !isShortcut;
         K20BindingValue.Visibility = K20BindingValue.IsEnabled ? Visibility.Visible : Visibility.Collapsed;
         K20BrowseAction.Visibility = action.Kind == K20ActionKind.Launch ? Visibility.Visible : Visibility.Collapsed;
+        K20Microphone.Visibility = action.Kind == K20ActionKind.MicrophoneMute ? Visibility.Visible : Visibility.Collapsed;
+        K20ChainEditor.Visibility = action.Kind == K20ActionKind.Chain ? Visibility.Visible : Visibility.Collapsed;
+        if (action.Kind == K20ActionKind.MicrophoneMute)
+            LoadK20Microphones("");
         K20BindingHint.Text = action.Kind switch
         {
             K20ActionKind.Key => "Начните запись, удерживайте модификаторы и нажмите основную клавишу.",
             K20ActionKind.Launch => "Полный путь к .exe",
+            K20ActionKind.MicrophoneMute => "Устройство записи Windows",
             _ => "Модификаторы мыши, например Ctrl+Shift. Можно оставить пустым."
         };
-        K20BindingHint.Visibility = action.NeedsValue ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    private void SetK20ShortcutRecording(bool recording)
-    {
-        recordingK20Shortcut = recording;
-        UpdateK20ShortcutLabel(Keyboard.Modifiers);
-    }
-
-    private void UpdateK20ShortcutLabel(ModifierKeys modifiers)
-    {
-        if (recordingK20Shortcut)
-        {
-            K20BindingShortcut.Content = modifiers == ModifierKeys.None ? "Нажмите клавишу…" : Hotkey.FormatModifiers(modifiers) + "…";
-            return;
-        }
-        K20BindingShortcut.Content = k20Shortcut.Length == 0 ? "Записать сочетание" : Hotkey.Display(k20Shortcut);
-    }
-
-    private void K20BindingShortcut_Click(object sender, RoutedEventArgs args)
-    {
-        K20BindingShortcut.Focus();
-        SetK20ShortcutRecording(!recordingK20Shortcut);
-    }
-
-    private void K20BindingShortcut_LostFocus(object sender, KeyboardFocusChangedEventArgs args) =>
-        SetK20ShortcutRecording(false);
-
-    private void K20BindingShortcut_KeyDown(object sender, KeyEventArgs args)
-    {
-        if (!recordingK20Shortcut && !args.IsRepeat)
-            return;
-        args.Handled = true;
-        if (args.IsRepeat)
-            return;
-
-        var key = args.Key switch
-        {
-            Key.System => args.SystemKey,
-            Key.ImeProcessed => args.ImeProcessedKey,
-            Key.DeadCharProcessed => args.DeadCharProcessedKey,
-            _ => args.Key
-        };
-        var modifiers = args.KeyboardDevice.Modifiers;
-        if (Hotkey.FormatRecorded(key, modifiers) is string shortcut)
-        {
-            k20Shortcut = shortcut;
-            SetK20ShortcutRecording(false);
-        }
-        else
-            UpdateK20ShortcutLabel(modifiers);
-    }
-
-    private void K20BindingShortcut_KeyUp(object sender, KeyEventArgs args)
-    {
-        if (recordingK20Shortcut)
-            UpdateK20ShortcutLabel(args.KeyboardDevice.Modifiers);
+        K20BindingHint.Visibility = action.NeedsValue || action.Kind == K20ActionKind.MicrophoneMute
+            ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void BrowseK20Action_Click(object sender, RoutedEventArgs args)
@@ -631,12 +628,16 @@ public partial class MainWindow : Window
     {
         if (K20BindingAction.SelectedValue is not K20ActionKind kind)
             return;
-        string value = kind == K20ActionKind.Key ? k20Shortcut
-            : K20BindingValue.IsEnabled ? K20BindingValue.Text.Trim() : "";
-        var action = new K20Action(kind, value, K20BindingLabel.Text.Trim());
+        string value = kind switch
+        {
+            K20ActionKind.Key => K20BindingShortcut.Shortcut,
+            K20ActionKind.MicrophoneMute => K20Microphone.SelectedValue as string ?? "",
+            _ => K20BindingValue.IsEnabled ? K20BindingValue.Text.Trim() : ""
+        };
+        var action = new K20Action(kind, value, K20BindingLabel.Text.Trim(), kind == K20ActionKind.Chain ? k20Chain : null);
         if (!action.IsValid())
         {
-            Report(K20BindingHint.Text);
+            Report(kind == K20ActionKind.Chain ? "Добавьте шаги в цепочку." : K20BindingHint.Text);
             return;
         }
 
@@ -646,22 +647,32 @@ public partial class MainWindow : Window
 
     private void ResetK20Binding_Click(object sender, RoutedEventArgs args)
     {
-        if (IsEditingK20Pad && Active.ActionFor(k20BindingIndex) is not null && SaveK20Binding(null))
+        if (IsEditingK20Pad && K20ResetBinding.IsEnabled && SaveK20Binding(null, resetPad: true))
             Report($"Назначение кнопки {k20BindingIndex + 1} сброшено.");
     }
 
-    private bool SaveK20Binding(K20Action? assignment)
+    private bool SaveK20Binding(K20Action? assignment, bool resetPad = false)
     {
         int index = k20BindingIndex;
         bool menuSlot = index >= K20Action.AssignmentCount;
         if (menuSlot && assignment?.Kind == K20ActionKind.QuickMenu)
             return false;
         var profile = Active;
-        int first = menuSlot ? K20Action.AssignmentCount : 0;
-        int count = menuSlot ? K20Action.QuickMenuSlots : K20Action.AssignmentCount;
-        K20Action?[] bindings = Enumerable.Range(first, count).Select(profile.ActionFor).ToArray();
-        bindings[index - first] = assignment;
-        var updated = menuSlot ? profile with { QuickMenu = bindings } : profile with { K20Bindings = bindings };
+        var updated = profile;
+        if (!IsEditingK20Hold || resetPad)
+        {
+            int first = menuSlot ? K20Action.AssignmentCount : 0;
+            int count = menuSlot ? K20Action.QuickMenuSlots : K20Action.AssignmentCount;
+            var bindings = Enumerable.Range(first, count).Select(profile.ActionFor).ToArray();
+            bindings[index - first] = assignment;
+            updated = menuSlot ? updated with { QuickMenu = bindings } : updated with { K20Bindings = bindings };
+        }
+        if (IsEditingK20Hold || resetPad)
+        {
+            var bindings = Enumerable.Range(0, K20Action.PadKeys).Select(profile.HoldActionFor).ToArray();
+            bindings[index] = assignment;
+            updated = updated with { HeldBindings = bindings };
+        }
         if (!Save(settings with { Profiles = settings.Profiles.Select(item => item.Id == profile.Id ? updated : item).ToArray() }))
             return false;
 
@@ -673,6 +684,8 @@ public partial class MainWindow : Window
 
     private void LearnK20Button_Click(object sender, RoutedEventArgs args)
     {
+        padGestures.Reset();
+        padTimer.Stop();
         learnK20Button = true;
         Report("Нажмите на K20 кнопку, которую хотите настроить.");
     }
@@ -681,17 +694,21 @@ public partial class MainWindow : Window
     {
         if (closing)
             return;
-        var selection = SyncProfiles();
         if (report.Direction != 0)
         {
-            if (!selection.Audio.DialEnabled || selection.Audio.RadialMode)
+            if (audioPicker is { } picker)
+            {
+                picker.MoveSelection(report.Direction);
+                return;
+            }
+            var wheel = SyncProfiles().Audio;
+            if (!wheel.DialEnabled || wheel.RadialMode)
                 return;
             int index = K20Action.PadKeys + 2 * k20WheelMode + (report.Direction > 0 ? 1 : 0);
-            int step = wheelSpeed.Step(report.Direction, selection.Audio.SlowStep, selection.Audio.Step,
-                selection.Audio.DialSensitivity);
-            var action = selection.Audio.ActionFor(index);
+            int step = wheelSpeed.Step(report.Direction, wheel.SlowStep, wheel.Step, wheel.DialSensitivity);
+            var action = wheel.ActionFor(index);
             if (action?.Kind is K20ActionKind.Louder or K20ActionKind.Quieter)
-                await QueueWheelVolume(selection.Audio, action.Kind == K20ActionKind.Louder ? step : -step);
+                await QueueWheelVolume(wheel, action.Kind == K20ActionKind.Louder ? step : -step);
             else
                 await PlayK20Action(action);
             return;
@@ -699,9 +716,16 @@ public partial class MainWindow : Window
         if (report.ButtonState is not uint buttons)
             return;
 
-        uint newlyPressed = buttons & ~k20Buttons;
+        uint previous = k20Buttons;
+        uint newlyPressed = buttons & ~previous;
         k20Buttons = buttons;
         const uint wheelCenter = 1u << K20Action.PadKeys;
+        if (audioPicker is { } openPicker)
+        {
+            if ((newlyPressed & wheelCenter) != 0)
+                openPicker.Confirm();
+            return;
+        }
         uint pad = newlyPressed & (wheelCenter - 1);
         if (learnK20Button && pad != 0)
         {
@@ -711,14 +735,26 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (selection.Audio.DialEnabled && !selection.Audio.RadialMode)
-            await HandleCenterAction(centerGesture.SetPressed((buttons & wheelCenter) != 0));
+        var selection = SyncProfiles();
+        var actions = padGestures.Update(previous, buttons, selection.Buttons);
+        var center = selection.Audio.DialEnabled && !selection.Audio.RadialMode
+            ? centerGesture.SetPressed((buttons & wheelCenter) != 0) : K20CenterAction.None;
+        await HandleCenterAction(center);
+        if (audioPicker is null)
+            await RunPadActions(actions);
+    }
 
-        while (pad != 0 && !closing)
+    private async Task RunPadActions(System.Collections.Generic.IEnumerable<K20Action> actions)
+    {
+        if (padGestures.NeedsTicks)
+            padTimer.Start();
+        else
+            padTimer.Stop();
+        foreach (var action in actions)
         {
-            int index = BitOperations.TrailingZeroCount(pad);
-            pad &= pad - 1;
-            await PlayK20Action(selection.Buttons.ActionFor(index));
+            if (closing)
+                return;
+            await PlayK20Action(action);
         }
     }
 
@@ -732,6 +768,10 @@ public partial class MainWindow : Window
         k20Buttons = 0;
         centerGesture.Reset();
         centerTimer.Stop();
+        padGestures.Reset();
+        padTimer.Stop();
+        audioPicker?.Close();
+        activeChain?.Cancel();
         wheelSpeed.Reset();
         guide?.Dismiss();
         quickMenu?.Hide();
@@ -754,6 +794,9 @@ public partial class MainWindow : Window
                 break;
             case K20CenterAction.Double:
                 await ToggleMute();
+                break;
+            case K20CenterAction.Triple:
+                await ShowAudioPicker();
                 break;
             case K20CenterAction.ShowGuide:
                 guide?.Present(SyncProfiles(), k20WheelMode, timed: false);
@@ -803,7 +846,7 @@ public partial class MainWindow : Window
                 await Adjust(-1);
                 break;
             case K20ActionKind.NextProfile:
-                HandleDial(DialAction.NextProfile);
+                await NextProfile();
                 break;
             case K20ActionKind.ToggleMute:
                 await ToggleMute();
@@ -816,6 +859,13 @@ public partial class MainWindow : Window
                 break;
             case K20ActionKind.QuickMenu:
                 PresentQuickMenu();
+                break;
+            case K20ActionKind.MicrophoneMute:
+                await ToggleK20Microphone(action.Value);
+                break;
+            case K20ActionKind.Chain:
+                if (action.Steps is { } steps)
+                    await RunK20Chain(steps);
                 break;
             case K20ActionKind.Key:
                 if (!K20WindowsActions.SendKeys(Hotkey.Parse(action.Value, global: false)))
@@ -861,10 +911,15 @@ public partial class MainWindow : Window
                 ShowFromTray();
                 break;
             case DialAction.NextProfile:
-                int current = Array.FindIndex(settings.Profiles, item => item.Id == settings.ActiveId);
-                await SelectProfile(settings.Profiles[(current + 1) % settings.Profiles.Length].Id, show: true);
+                await NextProfile();
                 break;
         }
+    }
+
+    private Task NextProfile()
+    {
+        int current = Array.FindIndex(settings.Profiles, item => item.Id == settings.ActiveId);
+        return SelectProfile(settings.Profiles[(current + 1) % settings.Profiles.Length].Id, show: true);
     }
 
     private async Task SelectProfile(Guid id, bool show)
@@ -992,15 +1047,21 @@ public partial class MainWindow : Window
 
     private void ChooseColor_Click(object sender, RoutedEventArgs args)
     {
-        using var picker = new Forms.ColorDialog { Color = ColorTranslator.FromHtml(ColorValue.Text), FullOpen = true };
-        if (picker.ShowDialog() == Forms.DialogResult.OK)
-            UpdateColor($"#{picker.Color.R:X2}{picker.Color.G:X2}{picker.Color.B:X2}");
+        if (PickColor(ColorValue.Text) is string color)
+            UpdateColor(color);
+    }
+
+    private static string? PickColor(string initial)
+    {
+        using var picker = new Forms.ColorDialog { Color = ColorTranslator.FromHtml(initial), FullOpen = true };
+        return picker.ShowDialog() == Forms.DialogResult.OK
+            ? $"#{picker.Color.R:X2}{picker.Color.G:X2}{picker.Color.B:X2}" : null;
     }
 
     private void Preview_Click(object sender, RoutedEventArgs args)
     {
         int previewLevel = lastVolume?.Maximum ?? 65;
-        overlay.Present(ProfileName.Text.Trim(), ColorValue.Text, $"{previewLevel}%", previewLevel);
+        overlay.Present(ProfileName.Text.Trim(), VolumeAccent(ColorValue.Text), $"{previewLevel}%", previewLevel);
     }
 
     private void ShowOverlay_Changed(object sender, RoutedEventArgs args)
@@ -1054,7 +1115,7 @@ public partial class MainWindow : Window
         tray.Visible = true;
     }
 
-    private static void EnableDarkWindowFrame(Window window)
+    internal static void ApplyWindowFrame(Window window)
     {
         if (SystemParameters.HighContrast)
             return;
@@ -1062,12 +1123,17 @@ public partial class MainWindow : Window
         const int captionColor = 35;
         const int textColor = 36;
         var handle = new WindowInteropHelper(window).Handle;
-        int dark = 1;
-        int caption = 0x251F1B;
-        int text = 0xF4F0EC;
+        if (handle == IntPtr.Zero || window.TryFindResource("Canvas") is not SolidColorBrush background
+            || window.TryFindResource("Text") is not SolidColorBrush foreground)
+            return;
+        int dark = foreground.Color.R > 127 ? 1 : 0;
+        int caption = ColorRef(background.Color);
+        int text = ColorRef(foreground.Color);
         DwmSetWindowAttribute(handle, useImmersiveDarkMode, in dark, sizeof(int));
         DwmSetWindowAttribute(handle, captionColor, in caption, sizeof(int));
         DwmSetWindowAttribute(handle, textColor, in text, sizeof(int));
+
+        static int ColorRef(System.Windows.Media.Color color) => color.R | color.G << 8 | color.B << 16;
     }
 
     partial void AttachBrandMark();
@@ -1078,7 +1144,7 @@ public partial class MainWindow : Window
     {
         dialog.Owner = this;
         dialog.Icon = Icon;
-        dialog.SourceInitialized += (_, _) => EnableDarkWindowFrame(dialog);
+        dialog.SourceInitialized += (_, _) => ApplyWindowFrame(dialog);
         dialog.ShowDialog();
     }
 
@@ -1218,7 +1284,8 @@ public partial class MainWindow : Window
                 Title, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
             return;
 
-        var original = profile with { K20Bindings = null, QuickMenu = null, DialEnabled = true, DialSensitivity = 3, RadialMode = false };
+        var original = profile with { K20Bindings = null, HeldBindings = null, QuickMenu = null, DialEnabled = true,
+            DialSensitivity = 3, RadialMode = false };
         var hardware = settings.K20 ?? K20Preferences.Default;
         if (Save(settings with { K20 = hardware with { Brightness = 3, SleepOption = 2 },
                 Profiles = settings.Profiles.Select(item => item.Id == profile.Id ? original : item).ToArray() }))
@@ -1305,6 +1372,9 @@ public partial class MainWindow : Window
         closing = true;
         k20IdleTimer.Stop();
         centerTimer.Stop();
+        padTimer.Stop();
+        padGestures.Reset();
+        audioPicker?.Close();
         guide?.Close();
         quickMenu?.ShutDown();
         directInputStop?.Cancel();

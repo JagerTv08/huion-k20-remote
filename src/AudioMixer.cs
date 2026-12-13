@@ -62,6 +62,7 @@ internal static class AudioMixer
         string Path, float Initial, bool Muted, string? Instance);
 
     internal static VolumeResult Read(string executable) => Visit(executable, null);
+    internal static VolumeResult ReadApplications() => Visit(null, null);
     internal static VolumeResult Adjust(string executable, int points) =>
         Visit(executable, current => Math.Clamp(current + points / 100f, 0, 1));
     internal static VolumeResult Adjust(string executable, WheelVolumeSteps steps) =>
@@ -104,7 +105,7 @@ internal static class AudioMixer
     private static extern bool QueryFullProcessImageName(SafeProcessHandle process, uint flags,
         [Out] StringBuilder path, ref int size);
 
-    private static VolumeResult Visit(string target, Func<float, float>? change,
+    private static VolumeResult Visit(string? target, Func<float, float>? change,
         Dictionary<string, HashSet<string>>? muteMemory = null)
     {
         var levels = new List<SessionLevel>();
@@ -145,7 +146,7 @@ internal static class AudioMixer
             }
 
             // Snapshot every level before writing. Multiple streams can share the same control.
-            if (muteMemory is not null)
+            if (muteMemory is not null && target is not null)
                 ApplyMute(target, selected, muteMemory, ref errors);
 
             foreach (var item in selected)
@@ -212,7 +213,7 @@ internal static class AudioMixer
             memory.Remove(target);
     }
 
-    private static void ReadEndpoint(IMMDevice device, string target,
+    private static void ReadEndpoint(IMMDevice device, string? target,
         Dictionary<uint, string?> processes, List<AudioSession> selected, bool needIdentity, ref int errors)
     {
         var managerId = typeof(IAudioSessionManager2).GUID;
@@ -236,7 +237,7 @@ internal static class AudioMixer
         }
     }
 
-    private static void ReadSessions(IAudioSessionEnumerator sessions, string target,
+    private static void ReadSessions(IAudioSessionEnumerator sessions, string? target,
         Dictionary<uint, string?> processes, List<AudioSession> selected, bool needIdentity, ref int errors)
     {
         Marshal.ThrowExceptionForHR(sessions.GetCount(out int count));
@@ -263,7 +264,7 @@ internal static class AudioMixer
                     processes.Add(pid, path);
                 }
 
-                if (path is null || !Matches(target, path))
+                if (path is null || (target is not null && !Matches(target, path)))
                     continue;
 
                 if (session is not ISimpleAudioVolume volume || volume.GetMasterVolume(out float initial) < 0 ||

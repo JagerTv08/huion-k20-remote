@@ -1,0 +1,57 @@
+<Window x:Class="HuionVolume.K20ChainDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:HuionVolume"
+        Title="Цепочка действий K20" Width="650" Height="435" MinWidth="600" MinHeight="405"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{DynamicResource Canvas}" Foreground="{DynamicResource Text}" FontFamily="Segoe UI" FontSize="13">
+    <Grid Margin="20">
+        <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="1*"/><ColumnDefinition Width="17"/><ColumnDefinition Width="1.15*"/></Grid.ColumnDefinitions>
+        <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Text="Шаги" Style="{StaticResource Section}" Margin="0,0,0,10"/>
+            <WrapPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                <Button x:Name="AddStep" Content="Добавить" Click="Add_Click" Margin="0,0,5,0"/>
+                <Button x:Name="MoveUp" Content="↑" Click="Move_Click" Tag="-1" AutomationProperties.Name="Выше" Margin="0,0,5,0"/>
+                <Button x:Name="MoveDown" Content="↓" Click="Move_Click" Tag="1" AutomationProperties.Name="Ниже" Margin="0,0,5,0"/>
+                <Button x:Name="RemoveStep" Content="Удалить" Click="Remove_Click"/>
+            </WrapPanel>
+            <ListBox x:Name="StepsList" DisplayMemberPath="Label" SelectionChanged="StepSelection_Changed"
+                     Background="{DynamicResource Panel}" Foreground="{DynamicResource Text}" BorderBrush="{DynamicResource Outline}"
+                     AutomationProperties.Name="Порядок шагов" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Padding" Value="9,7"/>
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+            </ListBox>
+        </DockPanel>
+        <Border Grid.Column="2" Style="{StaticResource Card}" Margin="0">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="StepEditor">
+                    <TextBlock Text="Действие" Style="{StaticResource Caption}"/>
+                    <ComboBox x:Name="StepKind" DisplayMemberPath="Label" SelectedValuePath="Kind" Height="33"
+                              SelectionChanged="StepKind_Changed" AutomationProperties.Name="Действие шага" Margin="0,0,0,10"/>
+                    <local:K20ShortcutBox x:Name="StepShortcut" Style="{StaticResource {x:Type Button}}" Visibility="Collapsed" Margin="0,0,0,10"
+                                         AutomationProperties.HelpText="Удерживайте модификаторы и нажмите основную клавишу."/>
+                    <TextBlock x:Name="ValueLabel" Style="{StaticResource Caption}" Visibility="Collapsed"/>
+                    <TextBox x:Name="StepValue" MaxLength="512" Visibility="Collapsed" Margin="0,0,0,10"/>
+                    <Button x:Name="BrowseStep" Content="Выбрать .exe" Click="Browse_Click" HorizontalAlignment="Left"
+                            Visibility="Collapsed" Margin="0,0,0,10"/>
+                    <ComboBox x:Name="StepMicrophone" DisplayMemberPath="Name" SelectedValuePath="Id" Height="33"
+                              AutomationProperties.Name="Микрофон шага" Visibility="Collapsed" Margin="0,0,0,10"/>
+                    <TextBlock Text="Пауза после шага, мс" Style="{StaticResource Caption}"/>
+                    <TextBox x:Name="StepDelay" MaxLength="5" Width="95" HorizontalAlignment="Left"
+                             AutomationProperties.Name="Пауза после шага в миллисекундах"/>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+        <DockPanel Grid.Row="1" Grid.ColumnSpan="3" Margin="0,14,0,0">
+            <Button x:Name="DoneStepEditor" Content="Готово" DockPanel.Dock="Right" Style="{StaticResource Primary}" Click="Done_Click"/>
+            <Button Content="Отмена" IsCancel="True" DockPanel.Dock="Right" Margin="0,0,8,0"/>
+            <TextBlock x:Name="ErrorText" Foreground="{DynamicResource DangerText}" TextWrapping="Wrap" VerticalAlignment="Center"
+                       AutomationProperties.LiveSetting="Polite" Margin="0,0,13,0"/>
+        </DockPanel>
+    </Grid>
+</Window>

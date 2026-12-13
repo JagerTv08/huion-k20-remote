@@ -3,21 +3,21 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="О программе" Width="370" SizeToContent="Height" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" UseLayoutRounding="True"
-        Background="{StaticResource Canvas}" Foreground="{StaticResource Text}" FontFamily="Segoe UI" FontSize="13">
-    <Border Padding="20" Background="{StaticResource Canvas}">
-        <StackPanel TextElement.Foreground="{StaticResource Text}">
+        Background="{DynamicResource Canvas}" Foreground="{DynamicResource Text}" FontFamily="Segoe UI" FontSize="13">
+    <Border Padding="20" Background="{DynamicResource Canvas}">
+        <StackPanel TextElement.Foreground="{DynamicResource Text}">
             <TextBlock Text="Пульт HUION" FontSize="23" FontWeight="SemiBold"/>
             <TextBlock x:Name="BuildLabel" Style="{StaticResource Caption}" Margin="0,3,0,17"/>
             <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
                 <TextBlock Text="Автор" VerticalAlignment="Center" Margin="0,0,9,0"
-                           Foreground="{StaticResource Muted}"/>
+                           Foreground="{DynamicResource Muted}"/>
                 <TextBlock x:Name="AuthorSignature" FontWeight="SemiBold" VerticalAlignment="Center"/>
             </StackPanel>
             <Border x:Name="AboutDetails" Visibility="Collapsed" Padding="12,9" CornerRadius="7"
-                    Background="{StaticResource Panel}" BorderBrush="{StaticResource Accent}" BorderThickness="1"
+                    Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Accent}" BorderThickness="1"
                     Margin="0,0,0,13" AutomationProperties.LiveSetting="Polite">
                 <StackPanel>
-                    <TextBlock x:Name="AboutDetailsTitle" Foreground="{StaticResource Accent}" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="AboutDetailsTitle" Foreground="{DynamicResource Accent}" FontWeight="SemiBold"/>
                     <TextBlock x:Name="AboutDetailsMessage" TextWrapping="Wrap" Margin="0,4,0,0"/>
                 </StackPanel>
             </Border>

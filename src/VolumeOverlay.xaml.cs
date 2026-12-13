@@ -1,7 +1,5 @@
 using System;
-using System.Runtime.InteropServices;
 using System.Windows;
-using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 
@@ -15,28 +13,37 @@ public partial class VolumeOverlay : Window
     {
         InitializeComponent();
         timer.Tick += (_, _) => Dismiss();
-        SourceInitialized += (_, _) =>
-        {
-            var handle = new WindowInteropHelper(this).Handle;
-            const int extendedStyle = -20;
-            const int transparentAndNoActivate = 0x08000020;
-            SetWindowLong(handle, extendedStyle, GetWindowLong(handle, extendedStyle) | transparentAndNoActivate);
-        };
+        SourceInitialized += (_, _) => OverlayInput.PassThrough(this);
         Closed += (_, _) => timer.Stop();
     }
 
-    internal void Present(string name, string color, string reading, int percent)
+    internal void Present(string name, Color color, string reading, int percent)
     {
+        LevelTrack.Visibility = Visibility.Visible;
         AppName.Text = name;
         Reading.Text = reading;
+        Reading.ClearValue(System.Windows.Controls.TextBlock.ForegroundProperty);
         Level.Value = percent;
-        Level.Foreground = BrushFor(color);
+        Level.Foreground = new SolidColorBrush(color);
+        ShowOverlay();
+    }
 
+    internal void PresentStatus(string name, string reading, Color color)
+    {
+        LevelTrack.Visibility = Visibility.Collapsed;
+        AppName.Text = name;
+        Reading.Text = reading;
+        Reading.Foreground = new SolidColorBrush(color);
+        ShowOverlay();
+    }
 
+    private void ShowOverlay()
+    {
         Rect area = SystemParameters.WorkArea;
         Left = area.Right - Width - 20;
-        Measure(new Size(Width, double.PositiveInfinity));
-        Top = area.Bottom - DesiredSize.Height - 20;
+        // The content can be measured before the window has created its native handle.
+        OverlayBody.Measure(new Size(Width, double.PositiveInfinity));
+        Top = area.Bottom - OverlayBody.DesiredSize.Height - 20;
         Show();
         timer.Stop();
         timer.Start();
@@ -49,10 +56,4 @@ public partial class VolumeOverlay : Window
     }
 
     internal static SolidColorBrush BrushFor(string color) => new((Color)ColorConverter.ConvertFromString(color));
-
-    [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
-    private static extern int GetWindowLong(IntPtr handle, int index);
-
-    [DllImport("user32.dll", EntryPoint = "SetWindowLongW")]
-    private static extern int SetWindowLong(IntPtr handle, int index, int value);
 }

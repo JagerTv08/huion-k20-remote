@@ -3,20 +3,13 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:HuionVolume"
         Title="Пульт громкости HUION" Width="870" Height="662" MinWidth="690" MinHeight="480"
-        WindowStartupLocation="CenterScreen" Background="#1B1F25"
-        Foreground="#ECF0F4" FontFamily="Segoe UI" FontSize="13" UseLayoutRounding="True">
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource Canvas}"
+        Foreground="{DynamicResource Text}" FontFamily="Segoe UI" FontSize="13" UseLayoutRounding="True">
     <Window.Resources>
-        <SolidColorBrush x:Key="Sidebar" Color="#21272F"/>
-        <SolidColorBrush x:Key="Panel" Color="#272E36"/>
-        <SolidColorBrush x:Key="Inset" Color="#20262D"/>
-        <SolidColorBrush x:Key="Outline" Color="#3D4853"/>
-        <SolidColorBrush x:Key="Text" Color="#ECF0F4"/>
-        <SolidColorBrush x:Key="Muted" Color="#B2BECA"/>
-        <SolidColorBrush x:Key="Accent" Color="#94DAED"/>
 
         <Style x:Key="Card" TargetType="Border">
-            <Setter Property="Background" Value="{StaticResource Panel}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource Outline}"/>
+            <Setter Property="Background" Value="{DynamicResource Panel}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Outline}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="10"/>
             <Setter Property="Padding" Value="18"/>
@@ -42,7 +35,7 @@
         </Style>
 
         <Style TargetType="ListBoxItem">
-            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
             <Setter Property="Padding" Value="12,10"/>
             <Setter Property="Margin" Value="0,0,0,3"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
@@ -56,13 +49,13 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="NavSurface" Property="Background" Value="#35414C"/>
-                                <Setter Property="Foreground" Value="{StaticResource Text}"/>
+                                <Setter TargetName="NavSurface" Property="Background" Value="{DynamicResource Control}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Text}"/>
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="NavSurface" Property="Background" Value="#303B45"/>
-                                <Setter TargetName="NavSurface" Property="BorderBrush" Value="#455764"/>
-                                <Setter Property="Foreground" Value="{StaticResource Accent}"/>
+                                <Setter TargetName="NavSurface" Property="Background" Value="{DynamicResource Selection}"/>
+                                <Setter TargetName="NavSurface" Property="BorderBrush" Value="{DynamicResource SelectionOutline}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -92,7 +85,7 @@
                                 <Thumb MinHeight="20">
                                     <Thumb.Template>
                                         <ControlTemplate TargetType="Thumb">
-                                            <Border Background="#617282" CornerRadius="3" Margin="4,2,2,2"/>
+                                            <Border Background="{DynamicResource ScrollThumb}" CornerRadius="3" Margin="4,2,2,2"/>
                                         </ControlTemplate>
                                     </Thumb.Template>
                                 </Thumb>
@@ -114,30 +107,30 @@
         </Style>
 
         <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="Foreground" Value="#17262D"/>
-            <Setter Property="Background" Value="{StaticResource Accent}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource Accent}"/>
+            <Setter Property="Foreground" Value="{DynamicResource OnAccent}"/>
+            <Setter Property="Background" Value="{DynamicResource Accent}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
         <Style x:Key="K20Choice" TargetType="RadioButton">
-            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
             <Setter Property="Margin" Value="0,0,6,6"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="Chip" CornerRadius="5" Padding="8,5" Background="{StaticResource Inset}"
-                                BorderBrush="{StaticResource Outline}" BorderThickness="1">
+                        <Border x:Name="Chip" CornerRadius="5" Padding="8,5" Background="{DynamicResource Inset}"
+                                BorderBrush="{DynamicResource Outline}" BorderThickness="1">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Chip" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                                <Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource Accent}"/>
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Chip" Property="BorderBrush" Value="{StaticResource Accent}"/>
-                                <Setter TargetName="Chip" Property="Background" Value="#30454F"/>
-                                <Setter Property="Foreground" Value="{StaticResource Text}"/>
+                                <Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                <Setter TargetName="Chip" Property="Background" Value="{DynamicResource Selection}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Text}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -146,19 +139,19 @@
         </Style>
     </Window.Resources>
 
-    <Grid Background="#1B1F25" ClipToBounds="True">
+    <Grid Background="{DynamicResource Canvas}" ClipToBounds="True">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="180"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
-        <Border Background="{StaticResource Sidebar}" BorderBrush="{StaticResource Outline}" BorderThickness="0,0,1,0">
+        <Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Outline}" BorderThickness="0,0,1,0">
             <DockPanel Margin="12,18,12,13">
                 <Grid DockPanel.Dock="Top" Margin="5,0,0,23">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="34"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                     <Grid x:Name="BrandMark" Width="30" Height="30" VerticalAlignment="Center" HorizontalAlignment="Left"
                           Background="Transparent">
-                        <Border Background="#315362" CornerRadius="7"/>
-                        <TextBlock Text="K" FontWeight="SemiBold" Foreground="{StaticResource Accent}"
+                        <Border Background="{DynamicResource Selection}" CornerRadius="7"/>
+                        <TextBlock Text="K" FontWeight="SemiBold" Foreground="{DynamicResource Accent}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         <Image Source="{Binding Icon, RelativeSource={RelativeSource AncestorType=Window}}"/>
                     </Grid>
@@ -204,7 +197,7 @@
 
         <Grid Grid.Column="1">
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-            <Border BorderBrush="{StaticResource Outline}" BorderThickness="0,0,0,1" Padding="24,11,23,11">
+            <Border BorderBrush="{DynamicResource Outline}" BorderThickness="0,0,0,1" Padding="24,11,23,11">
                 <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                     <StackPanel HorizontalAlignment="Stretch">
@@ -219,7 +212,7 @@
                         <Button Click="HideToTray_Click" AutomationProperties.Name="В трей" ToolTip="Скрыть окно в трей" Padding="10,6">
                             <StackPanel Orientation="Horizontal">
                                 <Path Data="M2,9 H14 M8,1 V6 M5,4 L8,7 L11,4" Width="13" Height="12" Stretch="Uniform"
-                                      Stroke="{StaticResource Muted}" StrokeThickness="1.4" Margin="0,0,6,0"/>
+                                      Stroke="{DynamicResource Muted}" StrokeThickness="1.4" Margin="0,0,6,0"/>
                                 <TextBlock Text="В трей"/>
                             </StackPanel>
                         </Button>
@@ -260,7 +253,7 @@
                                     </StackPanel>
                                 </Grid>
                                 <ProgressBar x:Name="VolumeBar" Height="8" Margin="0,14,0,16" Maximum="100"
-                                             Background="{StaticResource Inset}" Foreground="{StaticResource Accent}" BorderThickness="0">
+                                             Background="{DynamicResource Inset}" Foreground="{DynamicResource Accent}" BorderThickness="0">
                                     <ProgressBar.Template>
                                         <ControlTemplate TargetType="ProgressBar">
                                             <Border Background="{TemplateBinding Background}" CornerRadius="4">
@@ -274,11 +267,11 @@
                                 </ProgressBar>
                                 <Grid>
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                    <TextBlock Text="Точное значение" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Точное значение" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
                                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                         <TextBox x:Name="ExactVolume" Width="55" MaxLength="3" HorizontalContentAlignment="Center"
                                                  AutomationProperties.Name="Точная громкость в процентах"/>
-                                        <TextBlock Text="%" VerticalAlignment="Center" Foreground="{StaticResource Muted}" Margin="6,0,10,0"/>
+                                        <TextBlock Text="%" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" Margin="6,0,10,0"/>
                                         <Button Content="Установить" Click="SetVolume_Click" Style="{StaticResource Primary}"/>
                                     </StackPanel>
                                 </Grid>
@@ -291,7 +284,7 @@
                                 <TextBlock Text="За каким приложением закрепить звук" Style="{StaticResource Caption}"/>
                                 <DockPanel>
                                     <Button DockPanel.Dock="Right" Content="Сохранить выбор" Click="SaveRouting_Click" Margin="8,0,0,0"/>
-                                    <ComboBox x:Name="PinnedAudio" DisplayMemberPath="Label" SelectedValuePath="Id" Height="30"
+                                    <ComboBox x:Name="PinnedAudio" DisplayMemberPath="Label" Height="30"
                                               AutomationProperties.Name="Закреплённое приложение для звука"/>
                                 </DockPanel>
                             </StackPanel>
@@ -322,6 +315,12 @@
                                 <StackPanel Grid.Column="2">
                                     <TextBlock x:Name="K20SelectedLabel" FontSize="21" FontWeight="SemiBold" Margin="0,0,0,10"
                                                AutomationProperties.LiveSetting="Polite"/>
+                                    <UniformGrid x:Name="K20PadTargets" Columns="2" Visibility="Collapsed" Margin="0,0,0,6">
+                                        <RadioButton x:Name="K20PadTap" Content="Нажатие" GroupName="K20PadGesture" IsChecked="True"
+                                                     Click="K20PadGesture_Click" Style="{StaticResource K20Choice}"/>
+                                        <RadioButton x:Name="K20PadHold" Content="Удержание" GroupName="K20PadGesture"
+                                                     Click="K20PadGesture_Click" Style="{StaticResource K20Choice}"/>
+                                    </UniformGrid>
                                     <StackPanel x:Name="K20WheelTargets" Visibility="Collapsed" Margin="0,0,0,6">
                                         <TextBlock Text="Режим колеса" Style="{StaticResource Caption}"/>
                                         <ComboBox x:Name="K20EditorMode" Height="33" Margin="0,0,0,7"
@@ -349,20 +348,24 @@
                                     <TextBox x:Name="K20BindingLabel" MaxLength="55" Margin="0,0,0,10"
                                              AutomationProperties.Name="Подпись назначения"/>
                                     <TextBlock x:Name="K20BindingHint" Style="{StaticResource Caption}" TextWrapping="Wrap" Visibility="Collapsed"/>
-                                    <Button x:Name="K20BindingShortcut" Content="Записать сочетание" Margin="0,0,0,10"
-                                            HorizontalContentAlignment="Left" Visibility="Collapsed" Click="K20BindingShortcut_Click"
-                                            PreviewKeyDown="K20BindingShortcut_KeyDown" PreviewKeyUp="K20BindingShortcut_KeyUp"
-                                            LostKeyboardFocus="K20BindingShortcut_LostFocus"
-                                            AutomationProperties.HelpText="Удерживайте модификаторы и нажмите основную клавишу."/>
+                                    <local:K20ShortcutBox x:Name="K20BindingShortcut" Style="{StaticResource {x:Type Button}}"
+                                                          Margin="0,0,0,10" Visibility="Collapsed"
+                                                          AutomationProperties.HelpText="Удерживайте модификаторы и нажмите основную клавишу."/>
                                     <TextBox x:Name="K20BindingValue" MaxLength="512" Margin="0,0,0,10" Visibility="Collapsed"
                                              AutomationProperties.LabeledBy="{Binding ElementName=K20BindingHint}"/>
                                     <Button x:Name="K20BrowseAction" Content="Выбрать .exe" Click="BrowseK20Action_Click" Margin="0,0,0,10"
                                             HorizontalAlignment="Left" Visibility="Collapsed"/>
+                                    <ComboBox x:Name="K20Microphone" DisplayMemberPath="Name" SelectedValuePath="Id" Height="33"
+                                              Visibility="Collapsed" Margin="0,0,0,10" AutomationProperties.Name="Микрофон назначения"/>
+                                    <WrapPanel x:Name="K20ChainEditor" Visibility="Collapsed" Margin="0,0,0,10">
+                                        <Button Content="Настроить цепочку" Click="EditK20Chain_Click"/>
+                                        <TextBlock x:Name="K20ChainSummary" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                    </WrapPanel>
                                     <WrapPanel>
                                         <Button x:Name="K20SaveBinding" Content="Сохранить назначение" Click="SaveK20Action_Click"
                                                 Style="{StaticResource Primary}" Margin="0,0,8,7"/>
                                         <Button x:Name="K20ResetBinding" Content="Сбросить клавишу" Click="ResetK20Binding_Click"
-                                                ToolTip="Удалить действие и подпись выбранной клавиши в этом профиле"
+                                                ToolTip="Удалить оба назначения и подписи выбранной клавиши"
                                                 Visibility="Collapsed" Margin="0,0,0,7"/>
                                     </WrapPanel>
                                     <Button Content="Настроить быстрое меню" Click="K20QuickEditor_Click"
@@ -373,10 +376,11 @@
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
                                 <TextBlock Text="Схема и меню" Style="{StaticResource Section}" Margin="0,0,0,8"/>
-                                <TextBlock Text="Один щелчок центра меняет режим. Двойной выключает звук. Удержание открывает схему."
+                                <TextBlock Text="Один щелчок центра меняет режим, двойной выключает звук, тройной выбирает приложение. Удержание открывает схему."
                                            Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,11"/>
                                 <WrapPanel>
                                     <Button Content="Схема кнопок" Click="ShowGuide_Click" Margin="0,0,8,0"/>
+                                    <Button x:Name="OpenK20AudioPicker" Content="Выбрать приложение" Click="OpenAudioPicker_Click" Margin="0,0,8,0"/>
                                     <Button Content="Быстрое меню" Click="ShowQuickMenu_Click"/>
                                 </WrapPanel>
                             </StackPanel>
@@ -495,13 +499,14 @@
                                 <WrapPanel Margin="0,0,0,11">
                                     <CheckBox x:Name="ShowOverlay" Content="Показывать" VerticalAlignment="Center" Margin="0,0,14,4"
                                               Checked="ShowOverlay_Changed" Unchecked="ShowOverlay_Changed"/>
-                                    <Button Click="ChooseColor_Click" AutomationProperties.Name="Выбрать цвет" Margin="0,0,7,4">
+                                    <Button x:Name="ProfileOverlayColor" Click="ChooseColor_Click" AutomationProperties.Name="Выбрать цвет шкалы профиля"
+                                            ToolTipService.ShowOnDisabled="True" Margin="0,0,7,4">
                                         <StackPanel Orientation="Horizontal">
                                             <Border x:Name="ColorSwatch" Width="15" Height="15" CornerRadius="4" Margin="0,0,7,0"/>
                                             <TextBlock x:Name="ColorValue"/>
                                         </StackPanel>
                                     </Button>
-                                    <Button Content="Предпросмотр" Click="Preview_Click" Margin="0,0,0,4"/>
+                                    <Button x:Name="PreviewProfileOverlay" Content="Предпросмотр" Click="Preview_Click" Margin="0,0,0,4"/>
                                 </WrapPanel>
                                 <DockPanel>
                                     <Button DockPanel.Dock="Right" Content="Сохранить профиль" Click="SaveProfile_Click"
@@ -510,6 +515,16 @@
                                             Click="DeleteProfile_Click" HorizontalAlignment="Left"/>
                                 </DockPanel>
                             </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}">
+                            <DockPanel>
+                                <Button x:Name="EditAudioPickerStyle" Content="Настроить оформление…" Click="EditAudioPickerStyle_Click"
+                                        DockPanel.Dock="Right" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Общее оформление" Style="{StaticResource Section}"/>
+                                    <TextBlock Text="Цвета интерфейса и параметры меню выбора" Style="{StaticResource Caption}" Margin="0,3,0,0"/>
+                                </StackPanel>
+                            </DockPanel>
                         </Border>
                         <Border x:Name="SupportPanel" Style="{StaticResource Card}" Visibility="Collapsed">
                             <StackPanel>
@@ -526,7 +541,7 @@
                             </StackPanel>
                         </Border>
                         <Border x:Name="DriverSettingsPanel" Style="{StaticResource Card}" Margin="0">
-                            <Expander Foreground="{StaticResource Text}">
+                            <Expander Foreground="{DynamicResource Text}">
                                 <Expander.Header>
                                     <TextBlock Text="Горячие клавиши и подключение колеса" Style="{StaticResource Section}"/>
                                 </Expander.Header>
@@ -557,11 +572,11 @@
                     </StackPanel>
                 </ScrollViewer>
             </Grid>
-            <Border Grid.Row="2" Padding="24,8,20,9" BorderBrush="{StaticResource Outline}" BorderThickness="0,1,0,0">
+            <Border Grid.Row="2" Padding="24,8,20,9" BorderBrush="{DynamicResource Outline}" BorderThickness="0,1,0,0">
                 <DockPanel>
-                    <Ellipse x:Name="LinkDot" Width="7" Height="7" Fill="{StaticResource Muted}" Margin="0,0,9,0"
+                    <Ellipse x:Name="LinkDot" Width="7" Height="7" Fill="{DynamicResource Muted}" Margin="0,0,9,0"
                              VerticalAlignment="Center" Visibility="Collapsed"/>
-                    <TextBlock x:Name="StatusLine" Foreground="{StaticResource Muted}" TextWrapping="Wrap" FontSize="12"
+                    <TextBlock x:Name="StatusLine" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" FontSize="12"
                                VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" MinHeight="17"/>
                 </DockPanel>
             </Border>

@@ -40,6 +40,7 @@ internal static class Program
         TestK20Controls(artifacts);
         TestWindow(artifacts);
         Task.Run(() => TestAudio(artifacts)).GetAwaiter().GetResult();
+        Task.Run(TestMicrophone).GetAwaiter().GetResult();
         return 0;
     }
 
@@ -58,6 +59,15 @@ internal static class Program
         var reloaded = Settings.Load(path);
         Require(reloaded.Profiles.SequenceEqual(configured.Profiles) && reloaded.ActiveId == custom.Id
             && reloaded.ShowOverlay && reloaded.Keys == configured.Keys, "Профили, цвет, шаг и клавиши после сохранения");
+        Require(reloaded.K20?.PickerStyle is null, "Старые настройки открываются со стандартным оформлением меню");
+        var pickerStyle = new K20PickerStyle("#D7E5F0", 73, 18, "#30706A");
+        configured = configured with { K20 = K20Preferences.Default with { PickerStyle = pickerStyle } };
+        configured.Save(path);
+        Require(Settings.Load(path).K20?.PickerStyle == pickerStyle, "Общий стиль сохраняется отдельно от профилей");
+        (configured with { K20 = configured.K20 with { PickerStyle = pickerStyle with { OpacityPercent = 180 } } }).Save(path);
+        var repaired = Settings.Load(path);
+        Require(repaired.K20?.PickerStyle is null && repaired.Profiles.SequenceEqual(configured.Profiles),
+            "Некорректное оформление сбрасывается с сохранением профилей");
         Require(AudioMixer.Matches(@"D:\Opera\opera.exe", @"d:\opera\opera.exe") &&
             !AudioMixer.Matches(@"D:\Opera\opera.exe", @"D:\Different\opera.exe") &&
             !AudioMixer.Matches("opera.exe", @"D:\Opera\operagx.exe"), "Точное сопоставление процессов");
@@ -199,8 +209,23 @@ internal static class Program
         clock.Advance(100);
         center.SetPressed(true);
         clock.Advance(60);
-        Require(center.SetPressed(false) == K20CenterAction.Double && !center.NeedsTicks,
-            "Двойное нажатие подавляет одиночное действие и вызывает mute");
+        Require(center.SetPressed(false) == K20CenterAction.None && center.NeedsTicks,
+            "Двойное нажатие ждёт третье");
+        clock.Advance(280);
+        Require(center.Tick() == K20CenterAction.Double && !center.NeedsTicks,
+            "Два щелчка подавляют одиночное действие и вызывают mute");
+
+        for (int click = 0; click < 3; click++)
+        {
+            center.SetPressed(true);
+            clock.Advance(60);
+            Require(center.SetPressed(false) == (click == 2 ? K20CenterAction.Triple : K20CenterAction.None),
+                $"Тройное нажатие · отпускание {click + 1}");
+            clock.Advance(80);
+        }
+        clock.Advance(280);
+        Require(!center.NeedsTicks && center.Tick() == K20CenterAction.None,
+            "Тройное нажатие открывает выбор без переключения режима и mute");
 
         center.SetPressed(true);
         clock.Advance(520);
@@ -239,6 +264,48 @@ internal static class Program
         var reloaded = Settings.Load(path);
         Require(reloaded.K20 == settings.K20 && reloaded.Profiles[0].SlowStep == 2,
             "Закрепление, автопрофили и малый шаг сохраняются");
+        const string player = @"C:\Audio\Player.exe";
+        const string otherPlayer = @"D:\Other\Player.exe";
+        var choices = K20Profiles.AudioChoices(settings, [player, otherPlayer, player.ToUpperInvariant(), game.Executable]);
+        Require(choices.Length == 5 && choices.Count(choice => choice.Executable is not null) == 2,
+            "Выбор звука объединяет профили и уникальные пути аудиосеансов");
+        settings = settings with { K20 = settings.K20 with { PinnedAudioId = null, PinnedAudioExecutable = player } };
+        var routed = K20Profiles.Resolve(settings, game.Executable, true);
+        Require(routed.Buttons == game && routed.Audio.Executable == player
+            && !AudioMixer.Matches(routed.Audio.Executable, otherPlayer)
+            && routed.Audio.ActionFor(K20Action.PadKeys)?.Kind == K20ActionKind.Quieter,
+            "Кнопки профиля сохраняются, а колесо управляет только выбранным путём");
+        settings.Save(path);
+        reloaded = Settings.Load(path);
+        var savedChoices = K20Profiles.AudioChoices(reloaded, []);
+        Require(K20Profiles.SelectedAudio(reloaded, savedChoices).Executable == player,
+            "Выбранное приложение сохраняется после закрытия аудиосеанса");
+
+        var tap = new K20Action(K20ActionKind.ShowGuide);
+        var hold = new K20Action(K20ActionKind.MicrophoneMute);
+        var tapBindings = new K20Action?[K20Action.AssignmentCount];
+        var holdBindings = new K20Action?[K20Action.PadKeys];
+        tapBindings[0] = tapBindings[1] = tap;
+        holdBindings[0] = hold;
+        var profile = opera with { K20Bindings = tapBindings, HeldBindings = holdBindings };
+        var pad = new K20PadGestures(clock);
+        Require(pad.Update(0, 2, profile).SequenceEqual([tap]) && !pad.NeedsTicks,
+            "Кнопка без действия удержания реагирует сразу");
+        Require(pad.Update(0, 1, profile).Count == 0 && pad.NeedsTicks, "Кнопка с удержанием ждёт развязку жеста");
+        clock.Advance(140);
+        Require(pad.Update(1, 0, game).SequenceEqual([tap]) && !pad.NeedsTicks,
+            "Короткое нажатие выполняет действие исходного профиля при смене активного окна");
+        pad.Update(0, 1, profile);
+        clock.Advance(520);
+        Require(pad.Tick().SequenceEqual([hold]) && pad.Tick().Count == 0 && pad.Update(1, 0, profile).Count == 0,
+            "Удержание срабатывает один раз и подавляет короткое нажатие");
+        pad.Update(0, 1, profile);
+        clock.Advance(530);
+        Require(pad.Update(1, 0, profile).SequenceEqual([hold]), "Задержка таймера не теряет удержание на отпускании");
+        pad.Update(0, 1, profile);
+        pad.Reset();
+        Require(!pad.NeedsTicks && pad.Update(1, 0, profile).Count == 0,
+            "Сброс отменяет незавершённое удержание кнопки K20");
 
         var feedback = new K20BrightnessFeedback(clock);
         feedback.ShowVolume(muted: true);
@@ -257,15 +324,21 @@ internal static class Program
 
     private static void TestWindow(string artifacts)
     {
-        var app = new App();
+        var app = new App(openMainWindow: false);
         app.InitializeComponent();
         string settingsPath = Path.Combine(artifacts, "window-test-settings.json");
         var defaults = Settings.Default();
         var initialProfile = defaults.Profiles.Single();
+        var configuredTheme = new K20PickerStyle("#27365B", AccentColor: "#FFD078");
+        var palette = new HuionTheme(configuredTheme);
         var bindings = Enumerable.Range(0, K20Action.AssignmentCount).Select(initialProfile.ActionFor).ToArray();
         bindings[1] = new K20Action(K20ActionKind.NextTrack, Label: "Следующий трек");
         bindings[5] = new K20Action(K20ActionKind.PreviousTrack);
-        (defaults with { Profiles = [initialProfile with { K20Bindings = bindings }] }).Save(settingsPath);
+        (defaults with
+        {
+            Profiles = [initialProfile with { K20Bindings = bindings }],
+            K20 = K20Preferences.Default with { PickerStyle = configuredTheme }
+        }).Save(settingsPath);
         var window = new MainWindow(directK20: true, settingsPath: settingsPath);
         try
         {
@@ -273,12 +346,18 @@ internal static class Program
             Require(!window.IsVisible && new WindowInteropHelper(window).Handle != IntPtr.Zero,
                 "Автозапуск создаёт USB-ввод без открытия окна");
             Require(window.Icon is null or { Width: > 0, Height: > 0 }, "Окно поддерживает встроенный и штатный значок");
+            Require(window.Background is SolidColorBrush mainBrush && mainBrush.Color == palette.Canvas,
+                "Сохранённый фон применяется к главному окну при запуске");
             using (var trayMenu = window.CreateTrayMenu(direct: true))
             {
                 var entries = trayMenu.Items.OfType<System.Windows.Forms.ToolStripMenuItem>().ToArray();
                 Require(entries.Select(item => item.Text).SequenceEqual(["Настройки", "Быстрое меню K20", "Профили", "Автозапуск", "Выход"])
                     && entries.All(item => item.Image is not null), "В меню остаются необходимые пункты с иконками");
                 var volumeStrip = trayMenu.Items.OfType<System.Windows.Forms.ToolStripControlHost>().Single();
+                if (!System.Windows.Forms.SystemInformation.HighContrast)
+                    Require(trayMenu.BackColor.ToArgb() == System.Drawing.Color.FromArgb(palette.Canvas.R, palette.Canvas.G, palette.Canvas.B).ToArgb()
+                        && volumeStrip.Control.BackColor.ToArgb() == System.Drawing.Color.FromArgb(palette.Control.R, palette.Control.G, palette.Control.B).ToArgb(),
+                        "Меню трея и регулятор используют общую палитру");
                 var controls = volumeStrip.Control.Controls.OfType<System.Windows.Forms.TableLayoutPanel>().Single();
                 var buttons = controls.Controls.OfType<System.Windows.Forms.Button>().ToArray();
                 Require(buttons.Select(button => button.AccessibleName).SequenceEqual(["Тише", "Выключить звук", "Громче"])
@@ -372,9 +451,38 @@ internal static class Program
             action.SelectedValue = K20ActionKind.Launch;
             Require(shortcut.Visibility == Visibility.Collapsed && bindingValue.Visibility == Visibility.Visible && bindingValue.IsEnabled,
                 "Для запуска приложения путь по-прежнему можно ввести в поле");
+            var holdOption = (System.Windows.Controls.RadioButton)window.FindName("K20PadHold");
+            var tapOption = (System.Windows.Controls.RadioButton)window.FindName("K20PadTap");
+            holdOption.IsChecked = true;
+            holdOption.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            action.SelectedValue = K20ActionKind.MicrophoneMute;
+            var mic = (System.Windows.Controls.ComboBox)window.FindName("K20Microphone");
+            Require(mic.Visibility == Visibility.Visible && mic.SelectedValue is "",
+                "Назначение микрофона показывает выбранное устройство Windows");
+            ((System.Windows.Controls.Button)window.FindName("K20SaveBinding"))
+                .RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            var both = Settings.Load(settingsPath).Profiles.Single();
+            Require(both.HoldActionFor(5)?.Kind == K20ActionKind.MicrophoneMute && both.ActionFor(5) == bindings[5]
+                && System.Windows.Automation.AutomationProperties.GetHelpText(pads[5]).Contains("удержание:"),
+                "Редактор сохраняет удержание отдельно и показывает два назначения на схеме");
+            tapOption.IsChecked = true;
+            tapOption.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            Require(action.SelectedValue is K20ActionKind.PreviousTrack, "Переключение обратно показывает действие нажатия");
             pads[0].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
             pads[5].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
             navigation.SelectedIndex = 0;
+            TestAudioPickerStyle(window, settingsPath, artifacts);
+            TestAudioPickerRouting(window, settingsPath, artifacts);
+            TestK20Dialogs(defaults, artifacts);
+            ((System.Windows.Controls.Button)window.FindName("PreviewProfileOverlay"))
+                .RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            var volumeOverlay = Application.Current.Windows.OfType<VolumeOverlay>().Single();
+            Require(volumeOverlay.FindName("OverlayBody") is System.Windows.Controls.Border { Background: SolidColorBrush volumeBrush }
+                && volumeBrush.Color == palette.Panel
+                && volumeOverlay.FindName("Level") is System.Windows.Controls.ProgressBar { Foreground: SolidColorBrush volumeAccent }
+                && volumeAccent.Color == palette.Accent,
+                "Подсказка громкости использует общий фон и общий акцент");
+            volumeOverlay.Dismiss();
             string[] pages = ["VolumePage", "AssignmentsPage", "DevicePage", "SettingsPage"];
             string[] files = ["direct-window.png", "assignments-window.png", "device-window.png", "settings-window.png"];
             var views = pages.Select(name => (FrameworkElement)window.FindName(name)).ToArray();
@@ -419,9 +527,35 @@ internal static class Program
             var guide = new K20Guide();
             try
             {
-                guide.Populate(new K20ProfileSelection(initialProfile, initialProfile), 0);
+                var selection = new K20ProfileSelection(initialProfile, initialProfile);
+                var native = new WindowInteropHelper(guide);
+                guide.Dismiss();
+                bool cold = native.Handle == IntPtr.Zero;
+                var foreground = GetForegroundWindow();
+                guide.Present(selection, 0, timed: false);
+                Require(cold && guide.IsVisible && native.Handle != IntPtr.Zero && GetForegroundWindow() == foreground,
+                    "Первое удержание показывает раскладку без захвата фокуса");
                 Require(guide.FindName("GuideKeys") is System.Windows.Controls.Grid { Children.Count: 18 },
                     "Схема отображает все 18 кнопок K20");
+                Require(guide.FindName("GuideBody") is System.Windows.Controls.Border { Background: SolidColorBrush guideBrush }
+                    && guideBrush.Color == palette.Panel
+                    && guide.FindName("GuideWheel") is System.Windows.Controls.TextBlock { Foreground: SolidColorBrush guideAccent }
+                    && guideAccent.Color == palette.Accent,
+                    "Раскладка при удержании использует общий фон и общий акцент");
+                var recolored = new HuionTheme(new K20PickerStyle("#6A332F", AccentColor: "#B6F1DF"));
+                recolored.Apply(app.Resources);
+                try
+                {
+                    Require(guide.FindName("GuideBody") is System.Windows.Controls.Border { Background: SolidColorBrush newBackground }
+                        && newBackground.Color == recolored.Panel
+                        && guide.FindName("GuideWheel") is System.Windows.Controls.TextBlock { Foreground: SolidColorBrush newAccent }
+                        && newAccent.Color == recolored.Accent,
+                        "Уже открытая раскладка обновляет фон и акцент при смене палитры");
+                }
+                finally
+                {
+                    palette.Apply(app.Resources);
+                }
                 var scheme = (FrameworkElement)guide.Content;
                 var schemeSize = new Size(480, 390);
                 scheme.Measure(schemeSize);
@@ -433,6 +567,10 @@ internal static class Program
                 schemeEncoder.Frames.Add(BitmapFrame.Create(schemeImage));
                 using var schemeFile = File.Create(Path.Combine(artifacts, "key-guide.png"));
                 schemeEncoder.Save(schemeFile);
+                guide.Dismiss();
+                Require(!guide.IsVisible, "Отпускание центра скрывает раскладку");
+                guide.Present(selection, 0, timed: true);
+                Require(guide.IsVisible && native.Handle != IntPtr.Zero, "Раскладка открывается повторно после скрытия");
             }
             finally
             {
@@ -452,6 +590,13 @@ internal static class Program
                         { Content: System.Windows.Controls.TextBlock { Text: "Сохранить" }, IsEnabled: true }
                     && slots.Children[1] is System.Windows.Controls.Button { IsEnabled: false },
                     "Быстрое меню показывает подписи и пропускает неназначенные команды");
+                menu.Present(profile, _ => Task.CompletedTask);
+                Require(menu.Background is SolidColorBrush menuBrush && menuBrush.Color == palette.Canvas,
+                    "Быстрое меню использует общий фон");
+                var menuView = (FrameworkElement)menu.Content;
+                TextElement.SetForeground(menuView, menu.Foreground);
+                CaptureWindowPage(menuView, new Size(menuView.ActualWidth, menuView.ActualHeight),
+                    Path.Combine(artifacts, "quick-menu-theme.png"));
             }
             finally
             {
@@ -490,6 +635,190 @@ internal static class Program
         encoder.Save(stream);
     }
 
+    private static void TestAudioPickerStyle(MainWindow window, string settingsPath, string artifacts)
+    {
+        var standalone = new K20PickerStyleDialog(K20PickerStyle.Default, _ => "#D7E5F0");
+        Click(standalone, "ChooseMenuBackground");
+        var preview = (System.Windows.Controls.Border)standalone.FindName("MenuPreview");
+        Require(standalone.Selection.BackgroundColor == "#D7E5F0" &&
+            preview.Resources["PickerText"] is SolidColorBrush { Color.R: < 40 },
+            "Цвет фона применяется к предпросмотру, для светлой темы выбирается тёмный текст");
+        Click(standalone, "ChooseMenuAccent");
+        Require(standalone.Selection.AccentColor == "#D7E5F0" &&
+            preview.Resources["PickerAccent"] is SolidColorBrush { Color.R: < 150 },
+            "Акцент можно выбрать отдельно, для светлого фона подбирается читаемый тон");
+        Click(standalone, "ResetPickerStyle");
+        Require(standalone.Selection == K20PickerStyle.Default, "В редакторе можно вернуть стандартный стиль");
+        standalone.Close();
+
+        Exception? error = null;
+        window.Dispatcher.BeginInvoke(() =>
+        {
+            var editor = Application.Current.Windows.OfType<K20PickerStyleDialog>().Single();
+            try
+            {
+                ((System.Windows.Controls.Slider)editor.FindName("MenuOpacity")).Value = 72;
+                ((System.Windows.Controls.Slider)editor.FindName("MenuTextSize")).Value = 18;
+                var sample = (System.Windows.Controls.Border)editor.FindName("MenuPreview");
+                Require(sample.Background is SolidColorBrush { Color.A: 184 } && TextElement.GetFontSize(sample) == 18,
+                    "Прозрачность и размер текста меняются в предпросмотре без сохранения");
+                var view = (FrameworkElement)editor.Content;
+                TextElement.SetForeground(view, editor.Foreground);
+                CaptureWindowPage(view, new Size(view.ActualWidth, view.ActualHeight),
+                    Path.Combine(artifacts, "audio-picker-style.png"));
+                Click(editor, "SavePickerStyle");
+            }
+            catch (Exception exception)
+            {
+                error = exception;
+                editor.Close();
+            }
+        }, DispatcherPriority.ApplicationIdle);
+        Click(window, "EditAudioPickerStyle");
+        if (error is not null)
+            throw new InvalidOperationException("Ошибка в редакторе оформления.", error);
+        Require(Settings.Load(settingsPath).K20?.PickerStyle == new K20PickerStyle("#27365B", 72, 18, "#FFD078"),
+            "Параметры сохраняют общий стиль и цвет акцента");
+
+        static void Click(Window target, string name) =>
+            ((System.Windows.Controls.Button)target.FindName(name)).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+    }
+
+    private static void TestAudioPickerRouting(MainWindow window, string settingsPath, string artifacts)
+    {
+        var openPicker = (System.Windows.Controls.Button)window.FindName("OpenK20AudioPicker");
+        openPicker.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+        var picker = Application.Current.Windows.OfType<K20AudioPicker>().Single();
+        const string target = @"D:\Audio\Player.exe";
+        var settings = Settings.Load(settingsPath);
+        var choices = K20Profiles.AudioChoices(settings, [target]);
+        picker.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+        picker.UpdateChoices(choices, choices[0]);
+        var items = (System.Windows.Controls.ListBox)picker.FindName("Applications");
+        items.SelectedIndex =
+            Array.FindIndex(choices, choice => choice.Executable == target);
+        picker.UpdateVolumes([new(settings.Profiles[0].Executable, 0.72f, false), new(target, 0.85f, false)],
+            settings.Profiles[0].Executable);
+        picker.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+        var surface = (System.Windows.Controls.Border)picker.FindName("PickerSurface");
+        Require(surface.Background is SolidColorBrush { Color.A: 184, Color.B: 91 }
+            && items.ItemContainerGenerator.ContainerFromIndex(0) is System.Windows.Controls.ListBoxItem { FontSize: 18 }
+            && picker.Resources["PickerAccent"] is SolidColorBrush { Color.R: 255, Color.G: 208 }
+            && !picker.IsHitTestVisible && !picker.ShowActivated,
+            "Рабочий оверлей применяет общий фон, непрозрачность и шрифт, сохраняя режим без фокуса");
+        var view = (FrameworkElement)picker.Content;
+        TextElement.SetForeground(view, picker.Foreground);
+        CaptureWindowPage(view, new Size(picker.ActualWidth, picker.ActualHeight), Path.Combine(artifacts, "audio-picker-custom-menu.png"));
+        picker.UpdateChoices(choices, choices[0]);
+        items.SelectedIndex = Array.FindIndex(choices, choice => choice.Executable == target);
+        picker.Confirm();
+        window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+        var after = Settings.Load(settingsPath);
+        Require(after.K20?.PinnedAudioExecutable == target && after.ActiveId == settings.ActiveId,
+            "Подтверждение в окне обновляет выбор аудио и показывает результат, сохраняя профиль назначений");
+    }
+
+    private static void TestK20Dialogs(Settings settings, string artifacts)
+    {
+        var editor = new K20ChainDialog(null);
+        Exception? error = null;
+        editor.Dispatcher.BeginInvoke(() =>
+        {
+            try
+            {
+                void Click(string name) => ((System.Windows.Controls.Button)editor.FindName(name))
+                    .RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+                var kind = (System.Windows.Controls.ComboBox)editor.FindName("StepKind");
+                var delay = (System.Windows.Controls.TextBox)editor.FindName("StepDelay");
+                Click("AddStep");
+                kind.SelectedValue = K20ActionKind.PlayPause;
+                delay.Text = "150";
+                Click("AddStep");
+                kind.SelectedValue = K20ActionKind.NextTrack;
+                Click("MoveUp");
+                Click("AddStep");
+                Click("RemoveStep");
+                Click("DoneStepEditor");
+                if (editor.Result is null)
+                    throw new InvalidOperationException(((System.Windows.Controls.TextBlock)editor.FindName("ErrorText")).Text);
+            }
+            catch (Exception exception)
+            {
+                error = exception;
+                editor.Close();
+            }
+        }, DispatcherPriority.ApplicationIdle);
+        bool saved = editor.ShowDialog() == true;
+        if (error is not null)
+            throw new InvalidOperationException("Ошибка в редакторе цепочки.", error);
+        Require(saved && editor.Result?.SequenceEqual(
+            [new(K20ActionKind.NextTrack), new(K20ActionKind.PlayPause, DelayAfterMs: 150)]) == true,
+            "Редактор добавляет, упорядочивает, удаляет и сохраняет шаги с паузой");
+
+        const string discord = @"D:\Audio\Discord.exe";
+        const string player = @"D:\Audio\Player.exe";
+        string followExecutable = settings.Profiles.Single().Executable;
+        var choices = K20Profiles.AudioChoices(settings, [discord, player]);
+        var underneath = new Window
+        {
+            Width = 480, Height = 410, ResizeMode = ResizeMode.NoResize, WindowStyle = WindowStyle.None,
+            WindowStartupLocation = WindowStartupLocation.CenterScreen, ShowInTaskbar = false, Topmost = true,
+            ShowActivated = false, Background = Brushes.DarkSlateGray
+        };
+        underneath.Show();
+        var picker = new K20AudioPicker();
+        K20AudioChoice? chosen = null;
+        picker.Chosen += choice => chosen = choice;
+        picker.UpdateChoices(choices, choices[0]);
+        IntPtr foreground = GetForegroundWindow();
+        picker.Show();
+        picker.MoveSelection(-1);
+        picker.UpdateChoices(choices, choices[0]);
+        picker.UpdateVolumes([new(followExecutable, 0.68f, false), new(discord, 0.36f, false),
+            new(player, 0.80f, false), new(player, 0.94f, false)], followExecutable);
+        picker.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+        var items = (System.Windows.Controls.ListBox)picker.FindName("Applications");
+        Require(Enumerable.Range(0, items.Items.Count).Select(index => LevelAt(index)).SequenceEqual(["68%", "68%", "36%", "80–94%"]),
+            "Оверлей показывает уровни приложений и диапазон для нескольких сессий");
+        picker.UpdateVolumes([new(followExecutable, 0.72f, false), new(player, 0.85f, false)], followExecutable);
+        Require(LevelAt(0) == "72%" && LevelAt(2) == "—" && LevelAt(3) == "85%" && items.SelectedIndex == choices.Length - 1,
+            "Уровни обновляются в открытом списке, исчезнувшая сессия получает прочерк, выделение сохраняется");
+        var pickerHandle = new WindowInteropHelper(picker).Handle;
+        const int layeredNoActivateTransparent = 0x08080020;
+        var point = items.PointToScreen(new Point(items.ActualWidth / 2, 22));
+        Require((GetNativeWindowStyle(pickerHandle, -20) & layeredNoActivateTransparent) == layeredNoActivateTransparent
+            && WindowFromPoint(new((int)point.X, (int)point.Y)) == new WindowInteropHelper(underneath).Handle
+            && GetForegroundWindow() == foreground,
+            "Windows пропускает указатель сквозь список и сохраняет активное окно");
+        var view = (FrameworkElement)picker.Content;
+        TextElement.SetForeground(view, picker.Foreground);
+        CaptureWindowPage(view, new Size(picker.ActualWidth, picker.ActualHeight),
+            Path.Combine(artifacts, "audio-picker.png"));
+        picker.Confirm();
+        underneath.Close();
+        Require(chosen == choices[^1] && !picker.IsVisible,
+            "Поворот выбирает последний пункт, обновление списка сохраняет позицию, подтверждение закрывает список");
+
+        string? LevelAt(int index)
+        {
+            var item = items.Items[index];
+            return System.ComponentModel.TypeDescriptor.GetProperties(item)["VolumeText"]?.GetValue(item) as string;
+        }
+    }
+
+    private static void TestMicrophone()
+    {
+        var choices = MicrophoneAudio.Choices(null);
+        Require(choices[0].Id.Length == 0, "Доступен выбор микрофона Windows по умолчанию");
+        foreach (var microphone in choices.Skip(1))
+        {
+            var current = MicrophoneAudio.Read(microphone.Id);
+            Require(current.Name == microphone.Name && current.Name != "Микрофон",
+                "Windows возвращает название микрофона и фактический флаг отключения");
+        }
+        Console.WriteLine($"Микрофонов Windows проверено чтением: {choices.Count - 1}.");
+    }
+
     private static void TestK20Controls(string artifacts)
     {
         var defaults = Settings.Default();
@@ -513,6 +842,18 @@ internal static class Program
             !(imported with { DialEnabled = false }).IsValid() &&
             !(imported with { QuickMenu = [new(K20ActionKind.QuickMenu), null, null, null, null, null] }).IsValid(),
             "Импорт отклоняет неверную чувствительность, режим и рекурсивное меню");
+        K20ChainStep[] steps = [new(K20ActionKind.Key, "Ctrl+Alt+Shift+S", 150), new(K20ActionKind.MicrophoneMute)];
+        var chain = new K20Action(K20ActionKind.Chain, Label: "Моя цепочка", Steps: steps);
+        var held = new K20Action?[K20Action.PadKeys];
+        held[3] = chain;
+        (settings with { Profiles = [customized with { HeldBindings = held }] }).Save(path);
+        var importedChain = Settings.Load(path).Profiles.Single().HoldActionFor(3);
+        Require(chain.IsValid() && importedChain?.Steps?.SequenceEqual(steps) == true && importedChain.Label == chain.Label,
+            "Профиль сохраняет порядок шагов, паузу, сочетание и микрофон");
+        Require(!(chain with { Steps = [new(K20ActionKind.Chain)] }).IsValid()
+            && !(chain with { Steps = [new(K20ActionKind.PlayPause, DelayAfterMs: 10001)] }).IsValid()
+            && !(chain with { Steps = [] }).IsValid(),
+            "Импорт отклоняет вложенную или пустую цепочку и чрезмерную паузу");
         Require(TrayStartup.Command(@"D:\Мой пульт\HuionVolume.Direct.exe")
             == "\"D:\\Мой пульт\\HuionVolume.Direct.exe\" --tray", "Путь с пробелами и кириллицей в команде автозапуска");
     }
@@ -577,6 +918,10 @@ internal static class Program
             }, TimeSpan.FromSeconds(8));
 
             Require(sessionFound, "Windows видит два разных сеанса тестовых приложений");
+            var applications = AudioMixer.ReadApplications().Levels;
+            Require(applications.Any(level => AudioMixer.Matches(host, level.Executable))
+                && applications.Any(level => AudioMixer.Matches(workerExe, level.Executable)),
+                "Список выбора находит оба аудиосеанса по полным путям");
             var initialHost = AudioMixer.Read(host);
             var initialWorker = AudioMixer.Read(workerExe);
             var mute = new AudioMuteToggle();
@@ -613,6 +958,9 @@ internal static class Program
             }
             var initial = AudioMixer.Read(host).Maximum!.Value;
             Require(AudioMixer.Set(host, 38).Maximum == 38, "Точное значение громкости применяется к целевому сеансу");
+            Require(AudioMixer.ReadApplications().Levels.Any(level =>
+                AudioMixer.Matches(host, level.Executable) && VolumeResult.ToPercent(level.Level) == 38),
+                "Снимок громкости всех приложений возвращает текущее значение целевого процесса");
             Require(AudioMixer.Adjust(host, 7).Maximum == 45, "Изменение на заданный шаг");
             Require(AudioMixer.Adjust(host, -60).Maximum == 0, "Нижняя граница громкости");
             Require(AudioMixer.Adjust(host, 110).Maximum == 100, "Верхняя граница громкости");
@@ -698,4 +1046,16 @@ internal static class Program
 
     [DllImport("user32.dll", EntryPoint = "SendMessageW")]
     private static extern IntPtr SendMessage(IntPtr handle, uint message, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongW", ExactSpelling = true)]
+    private static extern int GetNativeWindowStyle(IntPtr handle, int index);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern IntPtr WindowFromPoint(NativePoint point);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private readonly record struct NativePoint(int X, int Y);
 }

@@ -20,6 +20,7 @@ public partial class K20QuickMenu : Window
         InitializeComponent();
         SourceInitialized += (_, _) =>
         {
+            MainWindow.ApplyWindowFrame(this);
             var handle = new WindowInteropHelper(this).Handle;
             SetWindowLong(handle, ExtendedStyle, GetWindowLong(handle, ExtendedStyle) | NoActivate);
         };

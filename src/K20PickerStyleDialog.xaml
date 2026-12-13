@@ -1,0 +1,105 @@
+<Window x:Class="HuionVolume.K20PickerStyleDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Общее оформление" Width="652" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" UseLayoutRounding="True"
+        Background="{DynamicResource Canvas}" Foreground="{DynamicResource Text}" FontFamily="Segoe UI" FontSize="13">
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="260"/>
+            <ColumnDefinition Width="16"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <Border Style="{StaticResource Card}" Margin="0" Padding="16">
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="10"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="Цвет фона" Style="{StaticResource Caption}"/>
+                        <Button x:Name="ChooseMenuBackground" Click="ChooseBackground_Click" AutomationProperties.Name="Выбрать общий цвет фона">
+                            <StackPanel Orientation="Horizontal">
+                                <Border x:Name="BackgroundSwatch" Width="15" Height="15" CornerRadius="4"
+                                        BorderBrush="{DynamicResource Outline}" BorderThickness="1" Margin="0,0,6,0"/>
+                                <TextBlock x:Name="BackgroundHex" FontFamily="Consolas" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Акцент" Style="{StaticResource Caption}"/>
+                        <Button x:Name="ChooseMenuAccent" Click="ChooseAccent_Click" AutomationProperties.Name="Выбрать общий цвет акцента">
+                            <StackPanel Orientation="Horizontal">
+                                <Border x:Name="AccentSwatch" Width="15" Height="15" CornerRadius="4" Margin="0,0,6,0"/>
+                                <TextBlock x:Name="AccentHex" FontFamily="Consolas" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+                <DockPanel Margin="0,17,0,5">
+                    <TextBlock DockPanel.Dock="Right" FontWeight="SemiBold"
+                               Text="{Binding Value, ElementName=MenuOpacity, StringFormat={}{0:0}%}"/>
+                    <TextBlock Text="Непрозрачность меню выбора" Style="{StaticResource Caption}" Margin="0"/>
+                </DockPanel>
+                <Slider x:Name="MenuOpacity" Minimum="55" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"
+                        ValueChanged="StyleInput_Changed" AutomationProperties.Name="Непрозрачность фона в процентах"/>
+                <DockPanel Margin="0,13,0,5">
+                    <TextBlock DockPanel.Dock="Right" FontWeight="SemiBold"
+                               Text="{Binding Value, ElementName=MenuTextSize, StringFormat={}{0:0}}"/>
+                    <TextBlock Text="Размер текста меню выбора" Style="{StaticResource Caption}" Margin="0"/>
+                </DockPanel>
+                <Slider x:Name="MenuTextSize" Minimum="11" Maximum="21" TickFrequency="1" IsSnapToTickEnabled="True"
+                        ValueChanged="StyleInput_Changed" AutomationProperties.Name="Размер текста меню"/>
+            </StackPanel>
+        </Border>
+        <Border Grid.Column="2" Style="{StaticResource Card}" Margin="0" Padding="16">
+            <StackPanel>
+                <TextBlock Text="Предпросмотр меню выбора" Style="{StaticResource Caption}" Margin="0,0,0,7"/>
+                <Border CornerRadius="11" Padding="12" MinHeight="159">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Color="#384463" Offset="0"/>
+                            <GradientStop Color="#34535F" Offset="0.62"/>
+                            <GradientStop Color="#926D66" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Border.Background>
+                    <Border x:Name="MenuPreview" CornerRadius="12" BorderThickness="1" Padding="8"
+                            VerticalAlignment="Center" IsHitTestVisible="False"
+                            Background="{DynamicResource PickerBackground}" BorderBrush="{DynamicResource PickerOutline}"
+                            TextElement.Foreground="{DynamicResource PickerText}">
+                        <StackPanel>
+                            <Border CornerRadius="8" BorderThickness="1" Background="{DynamicResource PickerRow}"
+                                    BorderBrush="{DynamicResource PickerRowOutline}" Height="44" Padding="9,0" Margin="0,0,0,4">
+                                <DockPanel VerticalAlignment="Center">
+                                    <TextBlock Text="72%" Foreground="{DynamicResource PickerAccent}" FontWeight="SemiBold" DockPanel.Dock="Right"/>
+                                    <TextBlock Text="&#xE767;" FontFamily="Segoe MDL2 Assets" FontSize="15" VerticalAlignment="Center" Margin="0,0,9,0"/>
+                                    <TextBlock Text="Opera GX" FontWeight="SemiBold"/>
+                                </DockPanel>
+                            </Border>
+                            <Border CornerRadius="8" BorderThickness="1" Background="{DynamicResource PickerSelection}"
+                                    BorderBrush="{DynamicResource PickerSelectionOutline}" Height="44" Padding="9,0">
+                                <DockPanel VerticalAlignment="Center">
+                                    <TextBlock Text="85%" Foreground="{DynamicResource PickerAccent}" FontWeight="SemiBold" DockPanel.Dock="Right"/>
+                                    <Border Background="{DynamicResource PickerAccent}" Width="3" Height="17" CornerRadius="1.5" Margin="0,0,8,0"/>
+                                    <TextBlock Text="Игра" FontWeight="SemiBold"/>
+                                </DockPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </Border>
+            </StackPanel>
+        </Border>
+        <DockPanel Grid.Row="1" Grid.ColumnSpan="3" Margin="0,15,0,0">
+            <Button x:Name="SavePickerStyle" Content="Сохранить" DockPanel.Dock="Right" IsDefault="True"
+                    Style="{StaticResource Primary}" Click="Save_Click" MinWidth="100"/>
+            <Button Content="Отмена" DockPanel.Dock="Right" IsCancel="True" Margin="0,0,8,0" MinWidth="85"/>
+            <Button x:Name="ResetPickerStyle" Content="По умолчанию" Click="Reset_Click" HorizontalAlignment="Left"/>
+        </DockPanel>
+    </Grid>
+</Window>

@@ -21,7 +21,7 @@ public partial class MainWindow
         }
 
         bool highContrast = Forms.SystemInformation.HighContrast;
-        var colors = new TrayMenuColors();
+        var colors = new TrayMenuColors(theme);
         Color background = highContrast ? SystemColors.Menu : colors.ToolStripDropDownBackground;
         Color surface = highContrast ? SystemColors.Window : colors.Surface;
         Color text = highContrast ? SystemColors.MenuText : colors.Text;
@@ -290,16 +290,16 @@ public partial class MainWindow
         }
     }
 
-    private sealed class TrayMenuColors : Forms.ProfessionalColorTable
+    private sealed class TrayMenuColors(HuionTheme palette) : Forms.ProfessionalColorTable
     {
-        private readonly Color background = Color.FromArgb(32, 35, 40);
-        private readonly Color outline = Color.FromArgb(66, 74, 84);
-        private readonly Color selected = Color.FromArgb(53, 62, 72);
+        private readonly Color background = ToDrawing(palette.Canvas);
+        private readonly Color outline = ToDrawing(palette.Outline);
+        private readonly Color selected = ToDrawing(palette.Selection);
 
-        internal Color Surface => Color.FromArgb(44, 49, 56);
-        internal Color Accent => Color.FromArgb(144, 221, 240);
-        internal Color Text => Color.FromArgb(236, 240, 244);
-        internal Color Muted => Color.FromArgb(180, 191, 203);
+        internal Color Surface { get; } = ToDrawing(palette.Control);
+        internal Color Accent { get; } = ToDrawing(palette.Accent);
+        internal Color Text { get; } = ToDrawing(palette.Text);
+        internal Color Muted { get; } = ToDrawing(palette.Muted);
         public override Color ToolStripDropDownBackground => background;
         public override Color ImageMarginGradientBegin => background;
         public override Color ImageMarginGradientMiddle => background;
@@ -313,5 +313,7 @@ public partial class MainWindow
         public override Color CheckSelectedBackground => selected;
         public override Color SeparatorDark => outline;
         public override Color SeparatorLight => background;
+
+        private static Color ToDrawing(System.Windows.Media.Color color) => Color.FromArgb(color.R, color.G, color.B);
     }
 }

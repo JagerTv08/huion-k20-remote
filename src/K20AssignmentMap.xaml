@@ -3,11 +3,10 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Focusable="False">
     <UserControl.Resources>
-        <SolidColorBrush x:Key="KeyAccent" Color="#A0E4F6"/>
         <Style x:Key="PadButton" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#F1F4F7"/>
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
             <Setter Property="BorderThickness" Value="2"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Padding" Value="6,3"/>
@@ -21,10 +20,10 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Hit" Property="BorderBrush" Value="{StaticResource KeyAccent}"/>
+                                <Setter TargetName="Hit" Property="BorderBrush" Value="{DynamicResource Accent}"/>
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Hit" Property="BorderBrush" Value="{StaticResource KeyAccent}"/>
+                                <Setter TargetName="Hit" Property="BorderBrush" Value="{DynamicResource Accent}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -41,10 +40,10 @@
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Ring" Property="Stroke" Value="{StaticResource KeyAccent}"/>
+                                <Setter TargetName="Ring" Property="Stroke" Value="{DynamicResource Accent}"/>
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Ring" Property="Stroke" Value="{StaticResource KeyAccent}"/>
+                                <Setter TargetName="Ring" Property="Stroke" Value="{DynamicResource Accent}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -56,25 +55,25 @@
     <Viewbox Stretch="Uniform" StretchDirection="Both">
         <Canvas Width="275" Height="433">
             <Rectangle Width="269" Height="427" RadiusX="48" RadiusY="48" Canvas.Left="3" Canvas.Top="3"
-                       Fill="#20262D" Stroke="#53606D" StrokeThickness="2"/>
+                       Fill="{DynamicResource Inset}" Stroke="{DynamicResource Outline}" StrokeThickness="2"/>
             <Rectangle Width="253" Height="109" RadiusX="45" RadiusY="45" Canvas.Left="11" Canvas.Top="9"
-                       Fill="#343D46" Stroke="#485460"/>
+                       Fill="{DynamicResource Control}" Stroke="{DynamicResource Outline}"/>
             <Rectangle Width="253" Height="291" RadiusX="28" RadiusY="28" Canvas.Left="11" Canvas.Top="123"
-                       Fill="#242B33" Stroke="#46515C"/>
-            <Rectangle Width="21" Height="4" RadiusX="2" RadiusY="2" Canvas.Left="126" Canvas.Top="3" Fill="#151C23"/>
+                       Fill="{DynamicResource Panel}" Stroke="{DynamicResource Outline}"/>
+            <Rectangle Width="21" Height="4" RadiusX="2" RadiusY="2" Canvas.Left="126" Canvas.Top="3" Fill="{DynamicResource Canvas}"/>
 
-            <Ellipse Width="92" Height="92" Canvas.Left="14" Canvas.Top="15" Stroke="#6A7885">
+            <Ellipse Width="92" Height="92" Canvas.Left="14" Canvas.Top="15" Stroke="{DynamicResource ScrollThumb}">
                 <Ellipse.Fill>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                        <GradientStop Color="#727F8B" Offset="0"/>
-                        <GradientStop Color="#4B5864" Offset=".45"/>
-                        <GradientStop Color="#2E3944" Offset="1"/>
+                        <GradientStop Color="{DynamicResource DialLight}" Offset="0"/>
+                        <GradientStop Color="{DynamicResource DialMid}" Offset=".45"/>
+                        <GradientStop Color="{DynamicResource DialDark}" Offset="1"/>
                     </LinearGradientBrush>
                 </Ellipse.Fill>
             </Ellipse>
-            <Ellipse Width="36" Height="36" Canvas.Left="42" Canvas.Top="43" Fill="#414E5A" Stroke="#26313C" StrokeThickness="2"/>
-            <TextBlock Text="K20" Canvas.Left="191" Canvas.Top="53" FontSize="20" FontWeight="SemiBold" Foreground="#A1ACB6"/>
-            <Ellipse Width="5" Height="5" Canvas.Left="234" Canvas.Top="64" Fill="#76AFCA"/>
+            <Ellipse Width="36" Height="36" Canvas.Left="42" Canvas.Top="43" Fill="{DynamicResource Control}" Stroke="{DynamicResource Outline}" StrokeThickness="2"/>
+            <TextBlock Text="K20" Canvas.Left="191" Canvas.Top="53" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource Muted}"/>
+            <Ellipse Width="5" Height="5" Canvas.Left="234" Canvas.Top="64" Fill="{DynamicResource Accent}"/>
 
             <Grid x:Name="Pads" Width="216" Height="270" Canvas.Left="32" Canvas.Top="135">
                 <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
@@ -82,7 +81,7 @@
             </Grid>
             <Button x:Name="Dial" Width="92" Height="92" Canvas.Left="14" Canvas.Top="15" Click="Dial_Click"
                     Style="{StaticResource DialButton}" AutomationProperties.Name="Колесо" ToolTip="Настроить направления колеса">
-                <TextBlock Text="↺ ↻" FontSize="14" FontWeight="SemiBold" Foreground="#E1E9F0"/>
+                <TextBlock Text="↺ ↻" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Text}"/>
             </Button>
         </Canvas>
     </Viewbox>

@@ -1,0 +1,134 @@
+<Window x:Class="HuionVolume.K20AudioPicker"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Выбор приложения" Width="350" SizeToContent="Height" WindowStyle="None" ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen" AllowsTransparency="True" Background="Transparent"
+        ShowActivated="False" ShowInTaskbar="False" Topmost="True" UseLayoutRounding="True"
+        Foreground="{DynamicResource PickerText}" FontFamily="Segoe UI" Focusable="False" IsHitTestVisible="False">
+    <Window.Resources>
+        <Style x:Key="PickerGlyph" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="FontSize" Value="16"/>
+        </Style>
+    </Window.Resources>
+    <Grid Margin="13">
+        <Border x:Name="PickerShadow" Background="{DynamicResource PickerBackground}" CornerRadius="16">
+            <Border.Effect>
+                <DropShadowEffect Color="#0B1017" BlurRadius="21" ShadowDepth="4" Direction="270" Opacity="0.62"/>
+            </Border.Effect>
+        </Border>
+        <Border x:Name="PickerSurface" Background="{DynamicResource PickerBackground}" CornerRadius="16"
+                BorderBrush="{DynamicResource PickerOutline}" BorderThickness="1" Padding="9,9,9,5">
+            <ListBox x:Name="Applications" MaxHeight="245" BorderThickness="0" Padding="0" Focusable="False"
+                     Background="Transparent" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                     SelectionChanged="List_Changed"
+                     AutomationProperties.Name="Приложение для регулировки">
+                <ListBox.Resources>
+                    <Style TargetType="RepeatButton" x:Key="PickerScrollPage">
+                        <Setter Property="Focusable" Value="False"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                    <Style TargetType="ScrollBar">
+                        <Setter Property="Width" Value="9"/>
+                        <Setter Property="Margin" Value="3,0,0,0"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ScrollBar">
+                                    <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                        <Track.DecreaseRepeatButton>
+                                            <RepeatButton Command="ScrollBar.PageUpCommand" Style="{StaticResource PickerScrollPage}"/>
+                                        </Track.DecreaseRepeatButton>
+                                        <Track.Thumb>
+                                            <Thumb>
+                                                <Thumb.Template>
+                                                    <ControlTemplate TargetType="Thumb">
+                                                        <Border Background="{DynamicResource PickerScrollThumb}" CornerRadius="2" Margin="2,1"/>
+                                                    </ControlTemplate>
+                                                </Thumb.Template>
+                                            </Thumb>
+                                        </Track.Thumb>
+                                        <Track.IncreaseRepeatButton>
+                                            <RepeatButton Command="ScrollBar.PageDownCommand" Style="{StaticResource PickerScrollPage}"/>
+                                        </Track.IncreaseRepeatButton>
+                                    </Track>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ListBox.Resources>
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                        <Setter Property="VerticalContentAlignment" Value="Center"/>
+                        <Setter Property="Margin" Value="0,0,0,4"/>
+                        <Setter Property="Padding" Value="4,0,10,0"/>
+                        <Setter Property="Focusable" Value="False"/>
+                        <Setter Property="AutomationProperties.Name" Value="{Binding Choice.Label}"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <Border x:Name="Row" Background="{DynamicResource PickerRow}" BorderBrush="{DynamicResource PickerRowOutline}" BorderThickness="1"
+                                            CornerRadius="9" Height="45" Padding="{TemplateBinding Padding}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="3"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Border x:Name="CursorMark" Background="Transparent" CornerRadius="1.5" Height="17"/>
+                                            <ContentPresenter Grid.Column="1" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource PickerSelection}"/>
+                                            <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource PickerSelectionOutline}"/>
+                                            <Setter TargetName="CursorMark" Property="Background" Value="{DynamicResource PickerAccent}"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Background="{DynamicResource PickerIconBackground}" CornerRadius="7" Width="28" Height="28" Margin="0,0,10,0">
+                                <Grid>
+                                    <TextBlock x:Name="FallbackIcon" Text="{Binding FallbackIcon}" Visibility="Collapsed" Style="{StaticResource PickerGlyph}"
+                                               Foreground="{DynamicResource PickerMuted}"/>
+                                    <Image Source="{Binding Icon}" Width="20" Height="20" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                </Grid>
+                            </Border>
+                            <TextBlock Grid.Column="1" Text="{Binding Choice.Label}" TextTrimming="CharacterEllipsis"
+                                       VerticalAlignment="Center" FontWeight="SemiBold"/>
+                            <TextBlock Grid.Column="2" x:Name="Volume" Text="{Binding VolumeText}"
+                                       Foreground="{DynamicResource PickerAccent}" MinWidth="38" Margin="8,0,0,0"
+                                       TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </Grid>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsMuted}" Value="True">
+                                <Setter TargetName="Volume" Property="Foreground" Value="{DynamicResource PickerMuted}"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Icon}" Value="{x:Null}">
+                                <Setter TargetName="FallbackIcon" Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Border>
+    </Grid>
+</Window>

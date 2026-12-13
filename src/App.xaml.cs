@@ -8,14 +8,21 @@ namespace HuionVolume;
 
 public partial class App : Application
 {
+    private readonly bool openMainWindow;
     private Mutex? instance;
     private EventWaitHandle? activateWindow;
     private RegisteredWaitHandle? activationListener;
     private bool exiting;
 
+    public App() : this(openMainWindow: true) { }
+
+    internal App(bool openMainWindow) => this.openMainWindow = openMainWindow;
+
     protected override void OnStartup(StartupEventArgs args)
     {
         base.OnStartup(args);
+        if (!openMainWindow)
+            return;
         bool direct = string.Equals(Path.GetFileNameWithoutExtension(Environment.ProcessPath),
             "HuionVolume.Direct", StringComparison.OrdinalIgnoreCase);
         bool fromStartup = direct && args.Args.Contains(TrayStartup.Argument, StringComparer.OrdinalIgnoreCase);

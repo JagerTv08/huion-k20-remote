@@ -3,13 +3,13 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Width="480" SizeToContent="Height" WindowStyle="None" ResizeMode="NoResize"
         AllowsTransparency="True" Background="Transparent" ShowInTaskbar="False" ShowActivated="False"
-        Topmost="True" Foreground="{StaticResource Text}" FontFamily="Segoe UI" UseLayoutRounding="True">
-    <Border BorderBrush="{StaticResource Outline}" BorderThickness="1" CornerRadius="12"
-            Padding="17" Background="{StaticResource Panel}">
+        Topmost="True" Foreground="{DynamicResource Text}" FontFamily="Segoe UI" UseLayoutRounding="True">
+    <Border x:Name="GuideBody" BorderBrush="{DynamicResource Outline}" BorderThickness="1" CornerRadius="12"
+            Padding="17" Background="{DynamicResource Panel}">
         <StackPanel>
             <TextBlock Text="Раскладка K20" Style="{StaticResource Section}"/>
             <TextBlock x:Name="GuideProfile" Style="{StaticResource Caption}" Margin="0,3,0,9"/>
-            <TextBlock x:Name="GuideWheel" TextWrapping="Wrap" Foreground="{StaticResource Accent}" Margin="0,0,0,9"/>
+            <TextBlock x:Name="GuideWheel" TextWrapping="Wrap" Foreground="{DynamicResource Accent}" Margin="0,0,0,9"/>
             <Grid x:Name="GuideKeys">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition/><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/>

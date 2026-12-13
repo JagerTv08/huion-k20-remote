@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 
 namespace HuionVolume;
@@ -13,14 +14,26 @@ internal enum K20ActionKind
     PlayPause, PreviousTrack, NextTrack, ShowWindow, ToggleMute,
     DoubleClick, SystemVolumeUp, SystemVolumeDown, SystemMute,
     LockScreen, SleepComputer, ShutDownComputer, ShowDesktop, TaskView, StartMenu, Calculator,
-    ShowGuide, QuickMenu
+    ShowGuide, QuickMenu, MicrophoneMute, Chain
 }
 
-internal sealed record K20Action(K20ActionKind Kind, string Value = "", string Label = "")
+internal sealed record K20ChainStep(K20ActionKind Kind, string Value = "", int DelayAfterMs = 0)
+{
+    internal const int MaximumDelay = 10_000;
+    internal static bool Supports(K20ActionKind kind) =>
+        kind is not (K20ActionKind.None or K20ActionKind.Chain or K20ActionKind.QuickMenu);
+    internal K20Action Action => new(Kind, Value);
+    internal bool IsValid() => Supports(Kind) && DelayAfterMs is >= 0 and <= MaximumDelay && Action.IsValid();
+    public override string ToString() => DelayAfterMs == 0 ? K20Action.Describe(Action)
+        : $"{K20Action.Describe(Action)}  ·  пауза {DelayAfterMs} мс";
+}
+
+internal sealed record K20Action(K20ActionKind Kind, string Value = "", string Label = "", K20ChainStep[]? Steps = null)
 {
     internal const int AssignmentCount = 24;
     internal const int PadKeys = 18;
     internal const int QuickMenuSlots = 6;
+    internal const int MaximumChainSteps = 20;
     internal bool IsMouse => Kind is K20ActionKind.LeftClick or K20ActionKind.RightClick
         or K20ActionKind.MiddleClick or K20ActionKind.DoubleClick or K20ActionKind.ScrollUp or K20ActionKind.ScrollDown;
     internal bool NeedsValue => IsMouse || Kind is K20ActionKind.Key or K20ActionKind.Launch;
@@ -64,6 +77,8 @@ internal sealed record K20Action(K20ActionKind Kind, string Value = "", string L
         K20ActionKind.Calculator => "Калькулятор",
         K20ActionKind.ShowGuide => "Схема назначений",
         K20ActionKind.QuickMenu => "Быстрое меню",
+        K20ActionKind.MicrophoneMute => "Выключить / включить микрофон",
+        K20ActionKind.Chain => "Цепочка действий",
         _ => "Без действия"
     };
 
@@ -76,9 +91,22 @@ internal sealed record K20Action(K20ActionKind Kind, string Value = "", string L
         _ => LabelFor(action.Kind)
     };
 
+    internal static bool HasAction(K20Action? action) => action is { Kind: not K20ActionKind.None };
+
+    internal static string DescribePad(Profile profile, int index)
+    {
+        var tap = profile.ActionFor(index);
+        var hold = profile.HoldActionFor(index);
+        return HasAction(hold) ? $"{Describe(tap)} · удержание: {Describe(hold)}" : Describe(tap);
+    }
+
     internal bool IsValid()
     {
         if (!Enum.IsDefined(Kind) || Value is null || Value.Length > 512 || Label is null || Label.Length > 55)
+            return false;
+        if (Kind == K20ActionKind.Chain)
+            return Steps is { Length: >= 1 and <= MaximumChainSteps } && Steps.All(step => step?.IsValid() == true);
+        if (Steps is not null)
             return false;
         if (Kind == K20ActionKind.Launch)
             return Profile.IsExecutable(Value) && System.IO.Path.IsPathFullyQualified(Value);
