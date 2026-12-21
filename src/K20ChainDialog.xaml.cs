@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using Microsoft.Win32;
 
 namespace HuionVolume;
@@ -15,24 +16,38 @@ public partial class K20ChainDialog : Window
     private sealed class StepRow(K20ChainStep step) : INotifyPropertyChanged
     {
         internal K20ChainStep Step { get; private set; } = step;
-        public string Label => Step.ToString();
+        public string Label => Step.Kind == K20ActionKind.Key && Step.Value.Length == 0 ? "Сочетание клавиш"
+            : K20Action.Describe(Step.Action);
+        public string Symbol => K20Symbols.Glyph(Step.Kind);
+        public string Timing => Step.DelayAfterMs switch
+        {
+            0 => "Без паузы",
+            < 0 or > K20ChainStep.MaximumDelay => "Проверьте паузу",
+            _ => $"Пауза {Step.DelayAfterMs} мс"
+        };
         public event PropertyChangedEventHandler? PropertyChanged;
 
         internal void Save(K20ChainStep value)
         {
             Step = value;
-            PropertyChanged?.Invoke(this, new(nameof(Label)));
+            PropertyChanged?.Invoke(this, new(null));
         }
     }
 
     private readonly ObservableCollection<StepRow> rows;
     private StepRow? editing;
+    private StepRow? dragged;
+    private Point dragOrigin;
+    private int dragIndex = -1;
+    private bool loading;
     internal K20ChainStep[]? Result { get; private set; }
 
     internal K20ChainDialog(K20ChainStep[]? steps)
     {
         rows = new((steps ?? []).Select(step => new StepRow(step)));
         InitializeComponent();
+        StepShortcut.Recorded += StoreStep;
+        StepValue.TextChanged += (_, _) => { if (!loading) StoreStep(); };
         StepKind.ItemsSource = Enum.GetValues<K20ActionKind>().Where(K20ChainStep.Supports)
             .Select(kind => new KindChoice(kind, K20Action.LabelFor(kind))).ToArray();
         StepsList.ItemsSource = rows;
@@ -42,7 +57,7 @@ public partial class K20ChainDialog : Window
 
     private void StoreStep()
     {
-        if (editing is null || StepKind.SelectedValue is not K20ActionKind kind)
+        if (loading || editing is null || StepKind.SelectedValue is not K20ActionKind kind)
             return;
         string value = kind switch
         {
@@ -60,12 +75,14 @@ public partial class K20ChainDialog : Window
         editing = StepsList.SelectedItem as StepRow;
         if (editing is { Step: var step })
         {
+            loading = true;
             StepKind.SelectedValue = step.Kind;
             StepShortcut.Shortcut = step.Kind == K20ActionKind.Key ? step.Value : "";
             StepValue.Text = step.Kind != K20ActionKind.Key ? step.Value : "";
             if (step.Kind == K20ActionKind.MicrophoneMute)
                 LoadMicrophones(step.Value);
             StepDelay.Text = step.DelayAfterMs.ToString();
+            loading = false;
         }
         ErrorText.Text = "";
         RefreshControls();
@@ -86,6 +103,47 @@ public partial class K20ChainDialog : Window
         StepMicrophone.Visibility = kind == K20ActionKind.MicrophoneMute ? Visibility.Visible : Visibility.Collapsed;
         if (kind == K20ActionKind.MicrophoneMute)
             LoadMicrophones("");
+        if (!loading) StoreStep();
+    }
+
+    private void StepDelay_Changed(object sender, TextChangedEventArgs args)
+    {
+        if (!loading) StoreStep();
+    }
+
+    private void StartDrag(object sender, MouseButtonEventArgs e)
+    {
+        dragOrigin = e.GetPosition(StepsList);
+        dragIndex = IndexAt(e.OriginalSource);
+    }
+
+    private int IndexAt(object source) =>
+        source is DependencyObject child && ItemsControl.ContainerFromElement(StepsList, child) is ListBoxItem row
+            ? StepsList.ItemContainerGenerator.IndexFromContainer(row) : -1;
+
+    private void DragStep(object sender, MouseEventArgs e)
+    {
+        if (dragged != null || e.LeftButton != MouseButtonState.Pressed || dragIndex < 0 || dragIndex >= rows.Count ||
+            (e.GetPosition(StepsList) - dragOrigin).Length < SystemParameters.MinimumVerticalDragDistance) return;
+        StoreStep();
+        dragged = rows[dragIndex];
+        StepsList.ReleaseMouseCapture();
+        try { DragDrop.DoDragDrop(StepsList, new DataObject("HuionVolume.K20Step", "step"), DragDropEffects.Move); }
+        finally { dragged = null; dragIndex = -1; }
+    }
+
+    private void OverStep(object sender, DragEventArgs e)
+    {
+        e.Effects = dragged is null ? DragDropEffects.None : DragDropEffects.Move;
+        e.Handled = true;
+    }
+
+    private void DropStep(object sender, DragEventArgs e)
+    {
+        if (dragged is null) return;
+        int target = IndexAt(e.OriginalSource);
+        MoveStep(rows.IndexOf(dragged), target < 0 ? rows.Count - 1 : target);
+        e.Handled = true;
     }
 
     private void LoadMicrophones(string id)
@@ -97,6 +155,7 @@ public partial class K20ChainDialog : Window
     private void RefreshControls()
     {
         int index = StepsList.SelectedIndex;
+        CurrentStep.Text = index < 0 ? "Добавьте первый шаг" : $"Шаг {index + 1} из {rows.Count}";
         StepEditor.IsEnabled = RemoveStep.IsEnabled = index >= 0;
         MoveUp.IsEnabled = index > 0;
         MoveDown.IsEnabled = index >= 0 && index < rows.Count - 1;
@@ -124,11 +183,16 @@ public partial class K20ChainDialog : Window
 
     private void Move_Click(object sender, RoutedEventArgs args)
     {
-        StoreStep();
         int index = StepsList.SelectedIndex;
         int target = index + int.Parse((string)((Button)sender).Tag);
-        if (index >= 0 && target >= 0 && target < rows.Count)
+        MoveStep(index, target);
+    }
+
+    internal void MoveStep(int index, int target)
+    {
+        if (index >= 0 && index < rows.Count && target >= 0 && target < rows.Count)
         {
+            StoreStep();
             rows.Move(index, target);
             StepsList.SelectedIndex = target;
             StepsList.ScrollIntoView(rows[target]);

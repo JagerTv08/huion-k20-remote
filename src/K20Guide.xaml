@@ -4,7 +4,7 @@
         Width="480" SizeToContent="Height" WindowStyle="None" ResizeMode="NoResize"
         AllowsTransparency="True" Background="Transparent" ShowInTaskbar="False" ShowActivated="False"
         Topmost="True" Foreground="{DynamicResource Text}" FontFamily="Segoe UI" UseLayoutRounding="True">
-    <Border x:Name="GuideBody" BorderBrush="{DynamicResource Outline}" BorderThickness="1" CornerRadius="12"
+    <Border x:Name="GuideBody" BorderBrush="{DynamicResource Outline}" BorderThickness="1" CornerRadius="{DynamicResource Radius}" Opacity="{DynamicResource HudOpacity}"
             Padding="17" Background="{DynamicResource Panel}">
         <StackPanel>
             <TextBlock Text="Раскладка K20" Style="{StaticResource Section}"/>

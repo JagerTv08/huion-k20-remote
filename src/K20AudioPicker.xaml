@@ -14,12 +14,12 @@
         </Style>
     </Window.Resources>
     <Grid Margin="13">
-        <Border x:Name="PickerShadow" Background="{DynamicResource PickerBackground}" CornerRadius="16">
+        <Border x:Name="PickerShadow" Background="{DynamicResource PickerBackground}" CornerRadius="{DynamicResource Radius}">
             <Border.Effect>
                 <DropShadowEffect Color="#0B1017" BlurRadius="21" ShadowDepth="4" Direction="270" Opacity="0.62"/>
             </Border.Effect>
         </Border>
-        <Border x:Name="PickerSurface" Background="{DynamicResource PickerBackground}" CornerRadius="16"
+        <Border x:Name="PickerSurface" Background="{DynamicResource PickerBackground}" CornerRadius="{DynamicResource Radius}"
                 BorderBrush="{DynamicResource PickerOutline}" BorderThickness="1" Padding="9,9,9,5">
             <ListBox x:Name="Applications" MaxHeight="245" BorderThickness="0" Padding="0" Focusable="False"
                      Background="Transparent" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}"
@@ -75,7 +75,7 @@
                             <Setter.Value>
                                 <ControlTemplate TargetType="ListBoxItem">
                                     <Border x:Name="Row" Background="{DynamicResource PickerRow}" BorderBrush="{DynamicResource PickerRowOutline}" BorderThickness="1"
-                                            CornerRadius="9" Height="45" Padding="{TemplateBinding Padding}">
+                                            CornerRadius="{DynamicResource SmallRadius}" Height="45" Padding="{TemplateBinding Padding}">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="3"/>

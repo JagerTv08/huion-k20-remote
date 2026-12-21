@@ -97,7 +97,7 @@ public partial class K20AudioPicker : Window
         }
     }
 
-    private static BitmapSource? ReadIcon(string? executable)
+    internal static BitmapSource? ReadIcon(string? executable)
     {
         if (executable is null || !Path.IsPathFullyQualified(executable) || !File.Exists(executable))
             return null;
@@ -111,7 +111,7 @@ public partial class K20AudioPicker : Window
             bitmap.Freeze();
             return bitmap;
         }
-        catch (Exception error) when (error is ArgumentException or IOException or UnauthorizedAccessException or ExternalException)
+        catch (Exception error) when (error is ArgumentException or IOException or UnauthorizedAccessException or ExternalException or InvalidOperationException or NotSupportedException or Win32Exception)
         {
             return null;
         }

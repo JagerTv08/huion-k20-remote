@@ -13,7 +13,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Hit" CornerRadius="10" Background="{TemplateBinding Background}"
+                        <Border x:Name="Hit" CornerRadius="{DynamicResource Radius}" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
                                 Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Top"/>
@@ -55,14 +55,14 @@
     <Viewbox Stretch="Uniform" StretchDirection="Both">
         <Canvas Width="275" Height="433">
             <Rectangle Width="269" Height="427" RadiusX="48" RadiusY="48" Canvas.Left="3" Canvas.Top="3"
-                       Fill="{DynamicResource Inset}" Stroke="{DynamicResource Outline}" StrokeThickness="2"/>
+                       Fill="{DynamicResource Shell}" Stroke="#646971" StrokeThickness="1.5"/>
             <Rectangle Width="253" Height="109" RadiusX="45" RadiusY="45" Canvas.Left="11" Canvas.Top="9"
-                       Fill="{DynamicResource Control}" Stroke="{DynamicResource Outline}"/>
+                       Fill="#292D34" Stroke="#43484F"/>
             <Rectangle Width="253" Height="291" RadiusX="28" RadiusY="28" Canvas.Left="11" Canvas.Top="123"
-                       Fill="{DynamicResource Panel}" Stroke="{DynamicResource Outline}"/>
-            <Rectangle Width="21" Height="4" RadiusX="2" RadiusY="2" Canvas.Left="126" Canvas.Top="3" Fill="{DynamicResource Canvas}"/>
+                       Fill="#191C20" Stroke="#41464D"/>
+            <Rectangle Width="21" Height="4" RadiusX="2" RadiusY="2" Canvas.Left="126" Canvas.Top="3" Fill="#15161B"/>
 
-            <Ellipse Width="92" Height="92" Canvas.Left="14" Canvas.Top="15" Stroke="{DynamicResource ScrollThumb}">
+            <Ellipse Width="92" Height="92" Canvas.Left="14" Canvas.Top="15" Stroke="#656D78">
                 <Ellipse.Fill>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
                         <GradientStop Color="{DynamicResource DialLight}" Offset="0"/>
@@ -71,17 +71,17 @@
                     </LinearGradientBrush>
                 </Ellipse.Fill>
             </Ellipse>
-            <Ellipse Width="36" Height="36" Canvas.Left="42" Canvas.Top="43" Fill="{DynamicResource Control}" Stroke="{DynamicResource Outline}" StrokeThickness="2"/>
-            <TextBlock Text="K20" Canvas.Left="191" Canvas.Top="53" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource Muted}"/>
-            <Ellipse Width="5" Height="5" Canvas.Left="234" Canvas.Top="64" Fill="{DynamicResource Accent}"/>
-
-            <Grid x:Name="Pads" Width="216" Height="270" Canvas.Left="32" Canvas.Top="135">
+            <Ellipse Width="82" Height="82" Canvas.Left="19" Canvas.Top="20" Stroke="#9FA7AF" StrokeThickness="4" StrokeDashArray=".22,1.05" Opacity=".52"/>
+            <Ellipse Width="38" Height="38" Canvas.Left="41" Canvas.Top="42" Fill="#23272D" Stroke="#17191D"/>
+            <TextBlock Text="H U I O N" Canvas.Left="164" Canvas.Top="51" FontSize="14" FontWeight="SemiBold" Foreground="#CCD2DB"/>
+            <Ellipse Width="5" Height="5" Canvas.Left="239" Canvas.Top="59" Fill="{DynamicResource KeyActive}"/>
+            <Grid x:Name="Pads" Width="230" Height="277" Canvas.Left="25" Canvas.Top="133">
                 <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
                 <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
             </Grid>
             <Button x:Name="Dial" Width="92" Height="92" Canvas.Left="14" Canvas.Top="15" Click="Dial_Click"
                     Style="{StaticResource DialButton}" AutomationProperties.Name="Колесо" ToolTip="Настроить направления колеса">
-                <TextBlock Text="↺ ↻" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Text}"/>
+                <TextBlock x:Name="DialIcon" Text="&#xE767;" FontFamily="Segoe MDL2 Assets" FontSize="17" Foreground="{DynamicResource KeyActive}"/>
             </Button>
         </Canvas>
     </Viewbox>

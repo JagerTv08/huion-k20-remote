@@ -36,13 +36,22 @@ public partial class K20Guide : Window
             content.Children.Add(label);
             var cell = new Border
             {
-                CornerRadius = new CornerRadius(5), Margin = new Thickness(2),
+                Margin = new Thickness(2),
                 Padding = new Thickness(7, 5, 7, 5), MinHeight = 49, Child = content
             };
+            cell.SetResourceReference(Border.CornerRadiusProperty, "SmallRadius");
             cell.SetResourceReference(Border.BackgroundProperty, "Control");
             K20PadLayout.Place(cell, index);
             GuideKeys.Children.Add(cell);
         }
+    }
+
+    internal void ShowPressed(uint buttons)
+    {
+        if (!IsVisible) return;
+        for (int i = 0; i < GuideKeys.Children.Count; i++)
+            ((Border)GuideKeys.Children[i]).SetResourceReference(Border.BackgroundProperty,
+                (buttons & (1u << i)) != 0 ? "Selection" : "Control");
     }
 
     internal void Populate(K20ProfileSelection selection, int mode)
@@ -62,6 +71,7 @@ public partial class K20Guide : Window
     internal void Present(K20ProfileSelection selection, int mode, bool timed)
     {
         Populate(selection, mode);
+        foreach (Border key in GuideKeys.Children) key.SetResourceReference(Border.BackgroundProperty, "Control");
         Rect area = SystemParameters.WorkArea;
         Left = area.Left + (area.Width - Width) / 2;
         GuideBody.Measure(new Size(Width, double.PositiveInfinity));

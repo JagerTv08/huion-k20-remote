@@ -19,9 +19,11 @@ internal sealed class HuionTheme
     private readonly Color ink;
     private readonly Color accentOutline;
     private readonly Color thumb;
+    private readonly K20PickerStyle style;
 
     internal HuionTheme(K20PickerStyle style)
     {
+        this.style = style;
         Canvas = Read(style.BackgroundColor);
         IsLight = BestInk(Canvas) == Colors.Black;
         ink = IsLight ? Colors.Black : Colors.White;
@@ -54,14 +56,27 @@ internal sealed class HuionTheme
         surface["ScrollThumb"] = Brush(thumb);
         surface["Assigned"] = Brush(Blend(Control, Accent, .28));
         surface["DangerText"] = Brush(LegibleColor(IsLight ? "#861C42" : "#FFB5C9"));
-        surface["DialLight"] = thumb;
-        surface["DialMid"] = Outline;
-        surface["DialDark"] = Control;
+        surface["Radius"] = new CornerRadius(style.Radius);
+        surface["SmallRadius"] = new CornerRadius(Math.Round(style.Radius * .70));
+        surface["KeyNumberVisibility"] = style.KeyNumbers ? Visibility.Visible : Visibility.Hidden;
+        surface["HudOpacity"] = style.OverlayOpacity / 100d;
+        surface["Stage"] = Brush(Blend(Canvas, IsLight ? Colors.White : Colors.Black, .26));
+        surface["Dots"] = WithAlpha(ink, 28);
+        surface["Shell"] = Brush(Blend(Canvas, Read("#25282E"), .85));
+        surface["KeyIdle"] = Brush(Blend(Canvas, Read("#333841"), .90));
+        surface["KeyAssigned"] = Brush(Blend(Read("#343B45"), Accent, .22));
+        surface["KeyLegend"] = Brush(Read("#F5F7FA"));
+        surface["KeyActive"] = Brush(MatchContrast(Accent, Read("#343B45")));
+        surface["DialLight"] = Blend(Read("#5F666F"), Accent, .1);
+        surface["DialMid"] = Read("#353A42");
+        surface["DialDark"] = Read("#23262D");
     }
 
     internal void ApplyPicker(FrameworkElement element, K20PickerStyle style)
     {
         var surface = element.Resources;
+        surface["Radius"] = new CornerRadius(style.Radius);
+        surface["SmallRadius"] = new CornerRadius(Math.Round(style.Radius * .70));
         surface["PickerBackground"] = WithAlpha(Canvas, (byte)Math.Round(style.OpacityPercent * 255 / 100.0));
         surface["PickerOutline"] = WithAlpha(ink, 46);
         surface["PickerRow"] = WithAlpha(ink, 13);

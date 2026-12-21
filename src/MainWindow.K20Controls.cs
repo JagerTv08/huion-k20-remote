@@ -26,6 +26,7 @@ public partial class MainWindow
             var state = await Task.Run(() => MicrophoneAudio.Toggle(id));
             if (closing)
                 return;
+            if (id.Length == 0) ShowMixerMic(state);
             string reading = state.Muted ? "Микрофон выключен" : "Микрофон включён";
             Report($"{reading} · {state.Name}");
             if (settings.ShowOverlay)
@@ -189,6 +190,7 @@ public partial class MainWindow
 
         RefreshAudioPins();
         var selection = SyncProfiles();
+        _ = RefreshMixer();
         UpdateK20Request();
         Report($"Колесо управляет звуком · {selection.Audio.Name}");
         if (settings.ShowOverlay)

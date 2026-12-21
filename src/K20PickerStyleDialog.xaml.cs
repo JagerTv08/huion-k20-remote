@@ -1,6 +1,8 @@
 using System;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Controls;
+using System.Windows.Automation;
 
 namespace HuionVolume;
 
@@ -14,15 +16,40 @@ public partial class K20PickerStyleDialog : Window
     {
         this.chooseColor = chooseColor;
         InitializeComponent();
+        AddPalette("Мята", "#1B1E23", "#73DDCA");
+        AddPalette("Синий", "#181D2C", "#9DB6FF");
+        AddPalette("Вишня", "#351E2B", "#FF91AD");
+        AddPalette("Янтарь", "#272522", "#FFC96D");
+        AddPalette("Светлая", "#F5F7FA", "#175B75");
         LoadStyle(style);
     }
 
-    internal K20PickerStyle Selection => new(background, (int)MenuOpacity.Value, (int)MenuTextSize.Value, accent);
+    private void AddPalette(string name, string canvas, string highlight)
+    {
+        var swatch = new Button
+        {
+            ToolTip = name, Padding = new Thickness(6), Margin = new Thickness(0, 0, 6, 0),
+            Background = VolumeOverlay.BrushFor(canvas),
+            Content = new Border { Background = VolumeOverlay.BrushFor(highlight), Width = 16, Height = 16,
+                CornerRadius = new CornerRadius(8) }
+        };
+        AutomationProperties.SetName(swatch, name);
+        swatch.Click += (_, _) => { background = canvas; accent = highlight; UpdatePreview(); };
+        Palettes.Children.Add(swatch);
+    }
+
+    private void Numbers_Click(object sender, RoutedEventArgs args) => UpdatePreview();
+
+    internal K20PickerStyle Selection => new(background, (int)MenuOpacity.Value, (int)MenuTextSize.Value, accent,
+        (int)Rounding.Value, (int)HudAlpha.Value, ShowNumbers.IsChecked == true);
 
     private void LoadStyle(K20PickerStyle style)
     {
         background = style.BackgroundColor;
         accent = style.AccentColor;
+        ShowNumbers.IsChecked = style.KeyNumbers;
+        Rounding.Value = style.Radius;
+        HudAlpha.Value = style.OverlayOpacity;
         MenuOpacity.Value = style.OpacityPercent;
         MenuTextSize.Value = style.TextSize;
         UpdatePreview();
@@ -37,6 +64,8 @@ public partial class K20PickerStyleDialog : Window
         var theme = new HuionTheme(Selection);
         AccentSwatch.Background = accent is null ? new SolidColorBrush(theme.Accent) : VolumeOverlay.BrushFor(accent);
         AccentHex.Text = accent ?? "Авто";
+        theme.Apply(StylePreview.Resources);
+        theme.Apply(MenuPreview.Resources);
         theme.ApplyPicker(MenuPreview, Selection);
     }
 

@@ -125,7 +125,7 @@ public partial class MainWindow
         }
 
         var settingsItem = Item("Настройки", TrayGlyph.Settings);
-        settingsItem.Click += (_, _) => ShowFromTray();
+        settingsItem.Click += (_, _) => { NavSettings.IsSelected = true; ShowFromTray(); };
         var quickMenuItem = Item("Быстрое меню K20", TrayGlyph.Grid);
         quickMenuItem.Click += (_, _) => PresentQuickMenu();
         var profiles = Item("Профили", TrayGlyph.Profiles);

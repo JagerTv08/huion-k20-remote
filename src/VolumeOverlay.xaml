@@ -5,7 +5,7 @@
         AllowsTransparency="True" Background="Transparent"
         ShowActivated="False" ShowInTaskbar="False" Topmost="True"
         Focusable="False" Foreground="{DynamicResource Text}" FontFamily="Segoe UI" UseLayoutRounding="True">
-    <Border x:Name="OverlayBody" Background="{DynamicResource Panel}" CornerRadius="12" BorderBrush="{DynamicResource Outline}" BorderThickness="1" Padding="16">
+    <Border x:Name="OverlayBody" Background="{DynamicResource Panel}" CornerRadius="{DynamicResource Radius}" Opacity="{DynamicResource HudOpacity}" BorderBrush="{DynamicResource Outline}" BorderThickness="1" Padding="16">
         <StackPanel>
             <DockPanel LastChildFill="True" Margin="0,0,0,9">
                 <TextBlock x:Name="Reading" DockPanel.Dock="Right" FontWeight="SemiBold"

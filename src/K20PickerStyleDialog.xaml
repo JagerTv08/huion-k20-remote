@@ -1,21 +1,23 @@
 <Window x:Class="HuionVolume.K20PickerStyleDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Общее оформление" Width="652" SizeToContent="Height" ResizeMode="NoResize"
+        Title="Общее оформление" Width="708" SizeToContent="Height" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" UseLayoutRounding="True"
         Background="{DynamicResource Canvas}" Foreground="{DynamicResource Text}" FontFamily="Segoe UI" FontSize="13">
-    <Grid Margin="20">
+    <Grid Margin="18">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="260"/>
+            <ColumnDefinition Width="292"/>
             <ColumnDefinition Width="16"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
         <Border Style="{StaticResource Card}" Margin="0" Padding="16">
             <StackPanel>
+                <TextBlock Text="Палитра" Style="{StaticResource Section}" Margin="0,0,0,10"/>
+                <UniformGrid x:Name="Palettes" Columns="5" Margin="0,0,0,12"/>
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
@@ -56,11 +58,49 @@
                 </DockPanel>
                 <Slider x:Name="MenuTextSize" Minimum="11" Maximum="21" TickFrequency="1" IsSnapToTickEnabled="True"
                         ValueChanged="StyleInput_Changed" AutomationProperties.Name="Размер текста меню"/>
+                <DockPanel Margin="0,13,0,5">
+                    <TextBlock DockPanel.Dock="Right" FontWeight="SemiBold" Text="{Binding Value, ElementName=HudAlpha, StringFormat={}{0:0}%}"/>
+                    <TextBlock Text="Непрозрачность подсказок" Style="{StaticResource Caption}" Margin="0"/>
+                </DockPanel>
+                <Slider x:Name="HudAlpha" Minimum="60" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"
+                    ValueChanged="StyleInput_Changed" AutomationProperties.Name="Непрозрачность раскладки и уведомлений"/>
+                <DockPanel Margin="0,13,0,5">
+                    <TextBlock DockPanel.Dock="Right" FontWeight="SemiBold" Text="{Binding Value, ElementName=Rounding, StringFormat={}{0:0} px}"/>
+                    <TextBlock Text="Скругление" Style="{StaticResource Caption}" Margin="0"/>
+                </DockPanel>
+                <Slider x:Name="Rounding" Minimum="0" Maximum="18" TickFrequency="1" IsSnapToTickEnabled="True"
+                    ValueChanged="StyleInput_Changed" AutomationProperties.Name="Скругление элементов интерфейса"/>
+                <CheckBox x:Name="ShowNumbers" Content="Номера клавиш на схеме" Margin="0,11,0,0" Click="Numbers_Click"/>
             </StackPanel>
         </Border>
         <Border Grid.Column="2" Style="{StaticResource Card}" Margin="0" Padding="16">
             <StackPanel>
-                <TextBlock Text="Предпросмотр меню выбора" Style="{StaticResource Caption}" Margin="0,0,0,7"/>
+                <TextBlock Text="Интерфейс" Style="{StaticResource Caption}" Margin="0,0,0,7"/>
+                <Border x:Name="StylePreview" Background="{DynamicResource Canvas}" CornerRadius="{DynamicResource Radius}" Padding="15" IsHitTestVisible="False">
+                    <StackPanel>
+                        <Border Background="{DynamicResource Selection}" CornerRadius="{DynamicResource Radius}" Padding="12" Margin="0,0,0,9">
+                            <StackPanel>
+                                <DockPanel TextElement.Foreground="{DynamicResource Text}">
+                                    <TextBlock DockPanel.Dock="Right" Text="62%" Foreground="{DynamicResource Accent}"/>
+                                    <TextBlock Text="Opera GX" FontWeight="SemiBold"/>
+                                </DockPanel>
+                                <Slider Maximum="100" Value="62" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        <DockPanel>
+                            <Border Width="50" Height="50" Background="{DynamicResource KeyAssigned}" BorderBrush="{DynamicResource KeyActive}" BorderThickness="2" CornerRadius="{DynamicResource Radius}" Margin="0,0,11,0">
+                                <Grid>
+                                    <TextBlock Text="1" Visibility="{DynamicResource KeyNumberVisibility}" Foreground="{DynamicResource KeyLegend}" FontSize="10" Margin="4,2"/>
+                                    <TextBlock Text="&#xE720;" FontFamily="Segoe MDL2 Assets" FontSize="18" Foreground="{DynamicResource KeyLegend}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Grid>
+                            </Border>
+                            <Border Background="{DynamicResource Control}" CornerRadius="{DynamicResource Radius}" Opacity="{DynamicResource HudOpacity}" Padding="11,0">
+                                <TextBlock Text="Микрофон включён" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
+                            </Border>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+                <TextBlock Text="Меню выбора приложения" Style="{StaticResource Caption}" Margin="0,15,0,7"/>
                 <Border CornerRadius="11" Padding="12" MinHeight="159">
                     <Border.Background>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
@@ -69,12 +109,12 @@
                             <GradientStop Color="#926D66" Offset="1"/>
                         </LinearGradientBrush>
                     </Border.Background>
-                    <Border x:Name="MenuPreview" CornerRadius="12" BorderThickness="1" Padding="8"
+                    <Border x:Name="MenuPreview" CornerRadius="{DynamicResource Radius}" BorderThickness="1" Padding="8"
                             VerticalAlignment="Center" IsHitTestVisible="False"
                             Background="{DynamicResource PickerBackground}" BorderBrush="{DynamicResource PickerOutline}"
                             TextElement.Foreground="{DynamicResource PickerText}">
                         <StackPanel>
-                            <Border CornerRadius="8" BorderThickness="1" Background="{DynamicResource PickerRow}"
+                            <Border CornerRadius="{DynamicResource SmallRadius}" BorderThickness="1" Background="{DynamicResource PickerRow}"
                                     BorderBrush="{DynamicResource PickerRowOutline}" Height="44" Padding="9,0" Margin="0,0,0,4">
                                 <DockPanel VerticalAlignment="Center">
                                     <TextBlock Text="72%" Foreground="{DynamicResource PickerAccent}" FontWeight="SemiBold" DockPanel.Dock="Right"/>
@@ -82,7 +122,7 @@
                                     <TextBlock Text="Opera GX" FontWeight="SemiBold"/>
                                 </DockPanel>
                             </Border>
-                            <Border CornerRadius="8" BorderThickness="1" Background="{DynamicResource PickerSelection}"
+                            <Border CornerRadius="{DynamicResource SmallRadius}" BorderThickness="1" Background="{DynamicResource PickerSelection}"
                                     BorderBrush="{DynamicResource PickerSelectionOutline}" Height="44" Padding="9,0">
                                 <DockPanel VerticalAlignment="Center">
                                     <TextBlock Text="85%" Foreground="{DynamicResource PickerAccent}" FontWeight="SemiBold" DockPanel.Dock="Right"/>

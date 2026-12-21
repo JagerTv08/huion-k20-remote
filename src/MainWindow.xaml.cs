@@ -70,7 +70,7 @@ public partial class MainWindow : Window
     public MainWindow(bool directK20 = false)
         : this(directK20, Path.Combine(AppContext.BaseDirectory, "settings.json")) { }
 
-    internal MainWindow(bool directK20, string settingsPath)
+    internal MainWindow(bool directK20, string settingsPath, bool connectHardware = true)
     {
         this.settingsPath = settingsPath;
         settings = LoadSettings();
@@ -103,13 +103,7 @@ public partial class MainWindow : Window
             StartupButton.Visibility = Visibility.Visible;
             RefreshStartupButton();
             K20EditorMode.ItemsSource = new[] { "Режим 1", "Режим 2", "Режим 3" };
-            K20DeviceMap.PadSelected += SelectK20Binding;
-            K20DeviceMap.DialSelected += () => SelectK20Binding(IsEditingK20Wheel ? k20BindingIndex : K20Action.PadKeys + 2 * k20WheelMode);
-            Navigation.SelectionChanged += (_, _) =>
-            {
-                if (!NavAssignments.IsSelected)
-                    learnK20Button = false;
-            };
+            SetUpStudio();
             ManualBrightness.ItemsSource = Enumerable.Range(0, 6);
             DeviceSleep.ItemsSource = new[] { "Оставить текущий" }.Concat(SleepModes);
             DialSensitivity.ItemsSource = Enumerable.Range(1, 5);
@@ -137,6 +131,7 @@ public partial class MainWindow : Window
                     hotkeys.Attach();
                     TryApplyWindowShortcut(settings.K20?.WindowShortcut);
                 }
+                if (!connectHardware) return;
                 _ = Task.Run(() => K20DirectInput.Run(
                     report => Dispatcher.BeginInvoke(() => HandleDirectReport(report)),
                     message => Dispatcher.BeginInvoke(() =>
@@ -169,6 +164,7 @@ public partial class MainWindow : Window
         Loaded += async (_, _) => await RefreshAudio();
         refreshTimer.Tick += async (_, _) =>
         {
+            _ = RefreshMixer();
             if (audioQueue.CurrentCount != 0 && (directInputStop is not null || IsVisible && WindowState != WindowState.Minimized))
                 await RefreshAudio();
         };
@@ -212,9 +208,13 @@ public partial class MainWindow : Window
             guide.Populate(selection, k20WheelMode);
         if (quickMenu?.IsVisible == true && lastRouting?.Buttons != selection.Buttons)
             quickMenu.UpdateSlots(selection.Buttons);
+        if (lastRouting == selection) return selection;
         lastRouting = selection;
+        WheelTarget.Text = selection.Audio.Name;
+        AudioTitle.Text = "Колесо · " + selection.Audio.Name;
+        WheelLink.ToolTip = $"Колесо · {selection.Audio.Name} — открыть микшер";
         ProfilesCaption.Text = selection.Buttons.Id == selection.Audio.Id && selection.Buttons.Executable == selection.Audio.Executable
-            ? "Профиль"
+            ? "Профиль клавиш"
             : $"Кнопки · {selection.Buttons.Name}    Звук · {selection.Audio.Name}";
         ProfilesCaption.ToolTip = ProfilesCaption.Text;
         return selection;
@@ -370,6 +370,7 @@ public partial class MainWindow : Window
                 && (show || previousVolume is int previous && previous != currentVolume))
                 k20Feedback.ShowVolume(muteChange && result.IsMuted);
             UpdateK20Request();
+            UpdateMixerReading(profile.Executable, result);
             VolumeValue.Text = result.Minimum.HasValue ? result.Display : "—";
             var accent = VolumeAccent(profile.Color);
             VolumeBar.Foreground = new SolidColorBrush(accent);
@@ -503,6 +504,7 @@ public partial class MainWindow : Window
         if (Save(settings with { K20 = preferences }))
         {
             SyncProfiles();
+            _ = RefreshMixer();
             Report("Настройки выбора профиля сохранены.");
             await RefreshAudio();
         }
@@ -524,7 +526,9 @@ public partial class MainWindow : Window
         learnK20Button = false;
         if (k20BindingIndex == index)
             return;
+        bool previousMenu = k20BindingIndex >= K20Action.AssignmentCount;
         k20BindingIndex = index;
+        if (previousMenu != (index >= K20Action.AssignmentCount)) BuildLibrary();
         RenderK20Binding();
     }
 
@@ -554,7 +558,8 @@ public partial class MainWindow : Window
         }
 
         var binding = IsEditingK20Hold ? Active.HoldActionFor(index) : Active.ActionFor(index);
-        K20DeviceMap.Present(Active, index);
+        K20DeviceMap.Present(Active, NavAssignments.IsSelected ? index : -1);
+        UpdateGestureCards();
         K20ResetBinding.Visibility = IsEditingK20Pad ? Visibility.Visible : Visibility.Collapsed;
         K20ResetBinding.IsEnabled = IsEditingK20Pad && (Active.ActionFor(index) is not null || Active.HoldActionFor(index) is not null);
         K20BindingAction.ItemsSource = menuSlot ? K20QuickChoices : K20Choices;
@@ -686,6 +691,7 @@ public partial class MainWindow : Window
     {
         padGestures.Reset();
         padTimer.Stop();
+        NavAssignments.IsSelected = true;
         learnK20Button = true;
         Report("Нажмите на K20 кнопку, которую хотите настроить.");
     }
@@ -719,6 +725,8 @@ public partial class MainWindow : Window
         uint previous = k20Buttons;
         uint newlyPressed = buttons & ~previous;
         k20Buttons = buttons;
+        K20DeviceMap.ShowPressed(buttons);
+        guide?.ShowPressed(buttons);
         const uint wheelCenter = 1u << K20Action.PadKeys;
         if (audioPicker is { } openPicker)
         {
@@ -766,6 +774,8 @@ public partial class MainWindow : Window
         lastHardware = null;
         K20HardwareStatus.Text = "Ожидаю подключения K20.";
         k20Buttons = 0;
+        K20DeviceMap.ShowPressed(0);
+        guide?.ShowPressed(0);
         centerGesture.Reset();
         centerTimer.Stop();
         padGestures.Reset();
@@ -1379,6 +1389,7 @@ public partial class MainWindow : Window
         quickMenu?.ShutDown();
         directInputStop?.Cancel();
         refreshTimer.Stop();
+        mixerWriteTimer.Stop();
         overlay.Close();
         hotkeys?.Dispose();
         var menu = tray.ContextMenuStrip;

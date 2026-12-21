@@ -51,11 +51,12 @@ internal record K20Preferences(bool FollowVolume, int Brightness, int? SleepOpti
 }
 
 internal sealed record K20PickerStyle(string BackgroundColor = "#1B222A", int OpacityPercent = 100, int TextSize = 13,
-    string? AccentColor = null)
+    string? AccentColor = null, int Radius = 10, int OverlayOpacity = 100, bool KeyNumbers = true)
 {
     internal static K20PickerStyle Default { get; } = new();
     internal bool IsValid() => Settings.IsHexColor(BackgroundColor)
         && OpacityPercent is >= 55 and <= 100 && TextSize is >= 11 and <= 21
+        && Radius is >= 0 and <= 18 && OverlayOpacity is >= 60 and <= 100
         && (AccentColor is null || Settings.IsHexColor(AccentColor));
 }
 

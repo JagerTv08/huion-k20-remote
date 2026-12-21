@@ -339,12 +339,12 @@ internal static class Program
             Profiles = [initialProfile with { K20Bindings = bindings }],
             K20 = K20Preferences.Default with { PickerStyle = configuredTheme }
         }).Save(settingsPath);
-        var window = new MainWindow(directK20: true, settingsPath: settingsPath);
+        var window = new MainWindow(directK20: true, settingsPath: settingsPath, connectHardware: false);
         try
         {
             window.StartInTray();
             Require(!window.IsVisible && new WindowInteropHelper(window).Handle != IntPtr.Zero,
-                "Автозапуск создаёт USB-ввод без открытия окна");
+                "Автозапуск создаёт дескриптор в трее без открытия окна");
             Require(window.Icon is null or { Width: > 0, Height: > 0 }, "Окно поддерживает встроенный и штатный значок");
             Require(window.Background is SolidColorBrush mainBrush && mainBrush.Color == palette.Canvas,
                 "Сохранённый фон применяется к главному окну при запуске");
@@ -471,8 +471,27 @@ internal static class Program
             pads[0].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
             pads[5].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
             navigation.SelectedIndex = 0;
+            var search = (System.Windows.Controls.TextBox)window.FindName("CommandSearch");
+            var library = (System.Windows.Controls.Primitives.UniformGrid)window.FindName("CommandLibrary");
+            search.Text = "микрофон";
+            Require(library.Children.Count == 1 && ((FrameworkElement)library.Children[0]).Tag is K20ActionKind.MicrophoneMute,
+                "Поиск по библиотеке находит команду микрофона");
+            search.Clear();
+            Require(library.Children.Count == Enum.GetValues<K20ActionKind>().Length - 1, "Доступны все команды библиотеки");
+            window.ChooseCommand(3, K20ActionKind.Chain);
+            Require(navigation.SelectedIndex == 1 && action.SelectedValue is K20ActionKind.Chain &&
+                Settings.Load(settingsPath).Profiles.Single().ActionFor(3) is null, "Перенос команды выбирает клавишу и оставляет изменение черновиком");
+            pads[5].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            map.ShowPressed(5);
+            Require(faces[0].BorderThickness.Left == 3 && faces[2].BorderThickness.Left == 3 && faces[1].BorderThickness.Left == 1,
+                "Подсветка учитывает одновременное нажатие разных клавиш");
+            map.ShowPressed(0);
+            Require(faces.All(f => f.BorderThickness.Left == 1) && Equals(faces[1].Background, faces[5].Background),
+                "При отпускании возвращается цвет сохранённого назначения");
+            navigation.SelectedIndex = 0;
             TestAudioPickerStyle(window, settingsPath, artifacts);
             TestAudioPickerRouting(window, settingsPath, artifacts);
+            TestChannelSlider(window, settingsPath);
             TestK20Dialogs(defaults, artifacts);
             ((System.Windows.Controls.Button)window.FindName("PreviewProfileOverlay"))
                 .RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
@@ -483,6 +502,17 @@ internal static class Program
                 && volumeAccent.Color == palette.Accent,
                 "Подсказка громкости использует общий фон и общий акцент");
             volumeOverlay.Dismiss();
+            const string app1 = @"D:\Audio\Player.exe";
+            const string app2 = @"D:\Audio\Discord.exe";
+            window.PresentChannels(new([new(app1, .62f, false), new(app2, .45f, false), new(app2, .45f, false)], 0));
+            var mixer = (System.Windows.Controls.StackPanel)window.FindName("MixerRows");
+            var row = mixer.Children.OfType<MixerChannel>().Single(r => r.Executable == app1);
+            Require(mixer.Children.Count == 2 && row.Level.Value == 62 && row.Reading.Text == "62%",
+                "Микшер группирует сеансы по пути и показывает проценты");
+            window.PresentChannels(new([new(app1, .54f, false)], 0));
+            Require(mixer.Children.Count == 1 && ReferenceEquals(mixer.Children[0], row) && row.Level.Value == 54,
+                "Микшер сохраняет активную строку при обновлении и убирает закрытый сеанс");
+            window.PresentChannels(new([new(app1, .62f, false), new(app2, .45f, false), new(@"D:\Audio\Opera GX.exe", .88f, false)], 0));
             string[] pages = ["VolumePage", "AssignmentsPage", "DevicePage", "SettingsPage"];
             string[] files = ["direct-window.png", "assignments-window.png", "device-window.png", "settings-window.png"];
             var views = pages.Select(name => (FrameworkElement)window.FindName(name)).ToArray();
@@ -506,6 +536,7 @@ internal static class Program
             navigation.SelectedIndex = 0;
             window.Dispatcher.Invoke(() => { }, DispatcherPriority.DataBind);
             CaptureWindowPage(view, new Size(674, 441), Path.Combine(artifacts, "compact-window.png"));
+            Require(navigation.ActualHeight < 60, "На минимальной ширине навигация помещается в одну строку");
             Require(window.FindName("ProfilesList") is System.Windows.Controls.ComboBox { Items.Count: 1 },
                 "Окно и начальный профиль отображаются");
             var about = new AboutDialog();
@@ -635,6 +666,45 @@ internal static class Program
         encoder.Save(stream);
     }
 
+    private static void TestChannelSlider(MainWindow window, string settingsPath)
+    {
+        using var audio = StartSilentAudio();
+        string host = Environment.ProcessPath!;
+        var before = Settings.Load(settingsPath);
+        int? initial = null;
+        Require(SpinWait.SpinUntil(() => (initial = AudioMixer.Read(host).Maximum).HasValue, TimeSpan.FromSeconds(4)),
+            "Сеанс проверки ползунка микшера открыт");
+        try
+        {
+            var control = AudioMixer.Read(before.Profiles[0].Executable);
+            window.PresentChannels(AudioMixer.Read(host));
+            var mixer = (System.Windows.Controls.StackPanel)window.FindName("MixerRows");
+            var channel = mixer.Children.OfType<MixerChannel>().Single(r => r.Executable.Equals(host, StringComparison.OrdinalIgnoreCase));
+            int target = initial == 34 ? 71 : 34;
+            channel.Level.Value = 11;
+            channel.Level.Value = 23;
+            channel.Level.Value = target;
+            var until = Stopwatch.StartNew();
+            while (until.ElapsedMilliseconds < 3000 && AudioMixer.Read(host).Maximum != target)
+            {
+                window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                Thread.Sleep(20);
+            }
+            window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            Require(AudioMixer.Read(host).Maximum == target && channel.Reading.Text == $"{target}%",
+                "Быстрая серия перемещений ползунка устанавливает последний уровень в Windows");
+            Require(AudioMixer.Read(before.Profiles[0].Executable).Maximum == control.Maximum &&
+                Settings.Load(settingsPath).K20?.PinnedAudioExecutable == before.K20?.PinnedAudioExecutable,
+                "Ползунок сохраняет громкость другого приложения и привязку колеса");
+            Require(channel.AppIcon.Source != null, "У приложения на ползунке отображается иконка из файла");
+        }
+        finally
+        {
+            if (initial.HasValue) AudioMixer.Set(host, initial.Value);
+            audio.Stop();
+        }
+    }
+
     private static void TestAudioPickerStyle(MainWindow window, string settingsPath, string artifacts)
     {
         var standalone = new K20PickerStyleDialog(K20PickerStyle.Default, _ => "#D7E5F0");
@@ -647,6 +717,22 @@ internal static class Program
         Require(standalone.Selection.AccentColor == "#D7E5F0" &&
             preview.Resources["PickerAccent"] is SolidColorBrush { Color.R: < 150 },
             "Акцент можно выбрать отдельно, для светлого фона подбирается читаемый тон");
+        var palettes = (System.Windows.Controls.Primitives.UniformGrid)standalone.FindName("Palettes");
+        ((System.Windows.Controls.Button)palettes.Children[0]).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+        Require(palettes.Children.Count == 5 && standalone.Selection is { BackgroundColor: "#1B1E23", AccentColor: "#73DDCA" },
+            "Палитра «Мята» меняет фон и акцент одновременно");
+        var rounding = (System.Windows.Controls.Slider)standalone.FindName("Rounding");
+        rounding.Value = 16;
+        ((System.Windows.Controls.Slider)standalone.FindName("HudAlpha")).Value = 80;
+        Require(standalone.Selection.Radius == 16 && standalone.Selection.OverlayOpacity == 80 &&
+            preview.CornerRadius.TopLeft == 16, "Скругления и прозрачность подсказок меняют предпросмотр");
+        ((System.Windows.Controls.CheckBox)standalone.FindName("ShowNumbers")).IsChecked = false;
+        string preferences = Path.Combine(artifacts, "style-roundtrip.json");
+        var savedStyle = standalone.Selection;
+        var testSettings = Settings.Load(settingsPath);
+        (testSettings with { K20 = K20Preferences.Default with { PickerStyle = savedStyle } }).Save(preferences);
+        Require(Settings.Load(preferences).K20?.PickerStyle == savedStyle && !savedStyle.KeyNumbers,
+            "Номера клавиш, непрозрачность и скругления сохраняются вместе с цветами");
         Click(standalone, "ResetPickerStyle");
         Require(standalone.Selection == K20PickerStyle.Default, "В редакторе можно вернуть стандартный стиль");
         standalone.Close();
@@ -738,6 +824,12 @@ internal static class Program
                 Click("MoveUp");
                 Click("AddStep");
                 Click("RemoveStep");
+                editor.MoveStep(0, 1);
+                editor.MoveStep(1, 0);
+                editor.UpdateLayout();
+                var body = (FrameworkElement)editor.Content;
+                TextElement.SetForeground(body, editor.Foreground);
+                CaptureWindowPage(body, new Size(body.ActualWidth, body.ActualHeight), Path.Combine(artifacts, "chain.png"));
                 Click("DoneStepEditor");
                 if (editor.Result is null)
                     throw new InvalidOperationException(((System.Windows.Controls.TextBlock)editor.FindName("ErrorText")).Text);

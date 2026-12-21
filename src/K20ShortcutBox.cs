@@ -7,6 +7,7 @@ public sealed class K20ShortcutBox : Button
 {
     private string shortcut = "";
     private bool recording;
+    internal event System.Action? Recorded;
 
     public K20ShortcutBox()
     {
@@ -64,7 +65,10 @@ public sealed class K20ShortcutBox : Button
         };
         var modifiers = args.KeyboardDevice.Modifiers;
         if (Hotkey.FormatRecorded(key, modifiers) is string captured)
+        {
             Shortcut = captured;
+            Recorded?.Invoke();
+        }
         else
             RefreshLabel(modifiers);
     }
