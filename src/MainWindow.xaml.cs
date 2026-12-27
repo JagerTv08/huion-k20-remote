@@ -49,6 +49,7 @@ public partial class MainWindow : Window
     private WheelVolumeBatch? pendingWheelVolume;
     private readonly CancellationTokenSource? directInputStop;
     private K20BluetoothInput? bluetoothInput;
+    private int stockBluetoothWheelVersion;
     private bool usbConnected;
     private bool bluetoothConnected;
     private bool bluetoothMouseConnected;
@@ -62,6 +63,7 @@ public partial class MainWindow : Window
     private bool learnK20Button;
     private K20ChainStep[]? k20Chain;
     private K20HardwareState? lastHardware;
+    private int? BluetoothBatteryPercent => Connection == K20Connection.Bluetooth ? lastHardware?.BatteryPercent : null;
 
     private record ActionChoice(K20ActionKind Kind, string Label);
     private sealed record WheelVolumeBatch(Profile Profile, WheelVolumeSteps Steps);
@@ -140,7 +142,9 @@ public partial class MainWindow : Window
                     if (connectHardware)
                         bluetoothInput = K20BluetoothInput.Attach(directSource, direction =>
                         {
-                            if (Connection == K20Connection.BluetoothMouse)
+                            if (Connection == K20Connection.Bluetooth)
+                                Interlocked.Increment(ref stockBluetoothWheelVersion);
+                            else if (Connection == K20Connection.BluetoothMouse)
                                 HandleDirectReport(new K20Report(direction, null));
                         }, connected => HandleK20Connection(K20Connection.BluetoothMouse, connected));
                 }
@@ -155,6 +159,7 @@ public partial class MainWindow : Window
                     (transport, connected) => Dispatcher.BeginInvoke(() => HandleK20Connection(transport, connected)),
                     () => Volatile.Read(ref k20Request),
                     state => Dispatcher.BeginInvoke(() => ShowHardwareState(state)),
+                    () => Volatile.Read(ref stockBluetoothWheelVersion),
                     stop.Token));
                 return;
             }
@@ -401,7 +406,7 @@ public partial class MainWindow : Window
             if (show && settings.ShowOverlay)
                 overlay.Present(profile.Name, accent,
                     result.IsMuted ? "Без звука" : result.Minimum.HasValue ? result.Display : "Нет звука",
-                    result.IsMuted ? 0 : result.Maximum ?? 0);
+                    result.IsMuted ? 0 : result.Maximum ?? 0, BluetoothBatteryPercent);
         }
         catch (COMException)
         {
@@ -415,7 +420,7 @@ public partial class MainWindow : Window
             MuteButton.IsEnabled = false;
             AudioStatus.Text = "Служба звука Windows недоступна.";
             if (show && settings.ShowOverlay)
-                overlay.Present(profile.Name, VolumeAccent(profile.Color), "Звук недоступен", 0);
+                overlay.Present(profile.Name, VolumeAccent(profile.Color), "Звук недоступен", 0, BluetoothBatteryPercent);
         }
         finally
         {

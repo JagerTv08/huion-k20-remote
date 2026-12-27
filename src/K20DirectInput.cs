@@ -9,12 +9,14 @@ namespace HuionVolume;
 
 internal enum K20Connection { None, Usb, Bluetooth, BluetoothMouse }
 
-internal sealed record K20HardwareState(int? Brightness, int? SleepOption, string? Firmware = null, bool? RadialMode = null);
+internal sealed record K20HardwareState(int? Brightness, int? SleepOption, string? Firmware = null, bool? RadialMode = null,
+    int? BatteryPercent = null);
 
 internal static class K20DirectInput
 {
     internal static async Task Run(Action<K20Report> receive, Action<string> status, Action<K20Connection, bool> connected,
-        Func<K20HardwareState> requested, Action<K20HardwareState> hardware, CancellationToken stop)
+        Func<K20HardwareState> requested, Action<K20HardwareState> hardware, Func<int> stockWheelVersion,
+        CancellationToken stop)
     {
         try
         {
@@ -28,8 +30,11 @@ internal static class K20DirectInput
                 else if (await K20BluetoothGatt.Connect(stop).ConfigureAwait(false) is { } bluetooth)
                 {
                     using (bluetooth)
-                        await ReadBluetooth(bluetooth, receive, status, value => connected(K20Connection.Bluetooth, value),
-                            requested, hardware, stop).ConfigureAwait(false);
+                    {
+                        if (await ReadBluetooth(bluetooth, receive, status, value => connected(K20Connection.Bluetooth, value),
+                            requested, hardware, stockWheelVersion, stop).ConfigureAwait(false))
+                            continue;
+                    }
                 }
                 else
                     status("Подключите Keydial Mini K20 по USB или Bluetooth.");
@@ -88,14 +93,16 @@ internal static class K20DirectInput
         }
     }
 
-    private static async Task ReadBluetooth(K20BluetoothGatt device, Action<K20Report> receive,
+    private static async Task<bool> ReadBluetooth(K20BluetoothGatt device, Action<K20Report> receive,
         Action<string> status, Action<bool> connected, Func<K20HardwareState> requested,
-        Action<K20HardwareState> hardware, CancellationToken stop)
+        Action<K20HardwareState> hardware, Func<int> stockWheelVersion, CancellationToken stop)
     {
+        int initialWheelVersion = stockWheelVersion();
         connected(true);
         status("K20 подключён напрямую по Bluetooth.");
         using var session = CancellationTokenSource.CreateLinkedTokenSource(stop);
-        var monitor = MonitorBluetooth(device, requested, hardware, session);
+        var monitor = MonitorBluetooth(device, requested, hardware, stockWheelVersion, initialWheelVersion, session);
+        bool reconnect;
         try
         {
             await foreach (var report in device.Reports.ReadAllAsync(session.Token).ConfigureAwait(false))
@@ -108,27 +115,45 @@ internal static class K20DirectInput
         {
             connected(false);
             session.Cancel();
-            await monitor.ConfigureAwait(false);
+            reconnect = await monitor.ConfigureAwait(false);
         }
+        return reconnect;
     }
 
-    private static async Task MonitorBluetooth(K20BluetoothGatt device, Func<K20HardwareState> requested,
-        Action<K20HardwareState> hardware, CancellationTokenSource session)
+    internal static bool BluetoothModeLost(int initialWheelVersion, int wheelVersion, long? connectedAt, long? lastConnectedAt) =>
+        initialWheelVersion != wheelVersion || connectedAt is long previous && lastConnectedAt > previous;
+
+    private static async Task<bool> MonitorBluetooth(K20BluetoothGatt device, Func<K20HardwareState> requested,
+        Action<K20HardwareState> hardware, Func<int> stockWheelVersion, int initialWheelVersion, CancellationTokenSource session)
     {
         var stop = session.Token;
+        long? connectedAt = device.LastConnectionTime();
         try
         {
             int? brightness = await device.ReadBrightness(stop).ConfigureAwait(false);
-            hardware(new K20HardwareState(brightness, null, device.Firmware));
+            if (!stop.IsCancellationRequested)
+                device.ReadInitialBattery();
+            K20HardwareState? lastReported = null;
             while (!stop.IsCancellationRequested && device.IsPresent() && !HuionRuns() && K20Usb.Find() is null)
             {
-                if (requested().Brightness is int level && level != brightness)
+                long? latest = device.LastConnectionTime();
+                if (BluetoothModeLost(initialWheelVersion, stockWheelVersion(), connectedAt, latest))
+                    return true;
+                connectedAt ??= latest;
+
+                int? level = requested().Brightness;
+                bool updateBrightness = level.HasValue && level != brightness;
+                if (updateBrightness)
+                    brightness = await device.SetBrightness(level.GetValueOrDefault(), brightness, stop).ConfigureAwait(false);
+
+                var state = new K20HardwareState(brightness, null, device.Firmware, BatteryPercent: device.BatteryPercent);
+                if (state != lastReported)
                 {
-                    brightness = await device.SetBrightness(level, brightness, stop).ConfigureAwait(false);
-                    hardware(new K20HardwareState(brightness, null, device.Firmware));
-                    if (brightness is null)
-                        break;
+                    hardware(state);
+                    lastReported = state;
                 }
+                if (updateBrightness && brightness is null)
+                    break;
 
                 await Task.Delay(TimeSpan.FromMilliseconds(350), stop).ConfigureAwait(false);
             }
@@ -140,6 +165,7 @@ internal static class K20DirectInput
         {
             session.Cancel();
         }
+        return false;
     }
 
     private static async Task MonitorDevice(K20Usb device, string? firmware, Func<K20HardwareState> requested,

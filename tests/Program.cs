@@ -173,11 +173,28 @@ internal static class Program
             && K20Report.DecodeBluetooth(Convert.FromHexString("5554E101010000000000000000E3")) is null,
             "Прямой Bluetooth-ввод игнорирует повреждённые и посторонние отчёты");
 
+        Require(K20BluetoothGatt.DecodeBatteryStatus([6, 0xd1, 0x63, 90, 0, 0]) == 90
+            && K20BluetoothGatt.DecodeBatteryStatus([6, 0xd1, 0x63, 0, 0, 0]) == 0
+            && K20BluetoothGatt.DecodeBatteryStatus([6, 0xd1, 0x63, 100, 0, 0]) == 100,
+            "Принимается процент заряда K20 от 0 до 100");
+        Require(K20BluetoothGatt.DecodeBatteryStatus([6, 0xd1, 0x63, 255, 0, 0]) is null
+            && K20BluetoothGatt.DecodeBatteryStatus([6, 0xd9, 0x63, 90, 0, 0]) is null
+            && K20BluetoothGatt.DecodeBatteryStatus([6, 0xd1, 0x63, 90]) is null,
+            "Посторонние и неверные BLE-значения заряда игнорируются");
+
         const string bluetoothK20 = @"\\?\HID#{00001812-0000-1000-8000-00805f9b34fb}_Dev_VID&02256c_PID&8251_REV&0001_001122334455&Col03";
         Require(K20BluetoothInput.IsK20(bluetoothK20), "Bluetooth-ввод определяет HID-коллекцию K20");
         Require(!K20BluetoothInput.IsK20(bluetoothK20.Replace("PID&8251", "PID&8252"))
             && !K20BluetoothInput.IsK20(@"\\?\HID#VID_256C&PID_0069&MI_00"),
             "Bluetooth-ввод игнорирует другие устройства и USB K20");
+        Require(K20DirectInput.BluetoothModeLost(3, 3, 100, 101)
+            && !K20DirectInput.BluetoothModeLost(3, 3, 100, null)
+            && !K20DirectInput.BluetoothModeLost(3, 3, null, 101)
+            && !K20DirectInput.BluetoothModeLost(3, 3, 100, 100),
+            "Новая Bluetooth-сессия определяется даже при прежнем интерфейсе");
+        Require(K20DirectInput.BluetoothModeLost(3, 4, 100, 100)
+            && K20DirectInput.BluetoothModeLost(3, 4, null, null),
+            "Штатная прокрутка K20 запускает повторное подключение независимо от отметки Windows");
         int remainder = 0;
         Require(K20BluetoothInput.WheelDetents(120, ref remainder) == -1
             && K20BluetoothInput.WheelDetents(-240, ref remainder) == 2 && remainder == 0,
@@ -531,6 +548,23 @@ internal static class Program
                 && volumeOverlay.FindName("Level") is System.Windows.Controls.ProgressBar { Foreground: SolidColorBrush volumeAccent }
                 && volumeAccent.Color == palette.Accent,
                 "Подсказка громкости использует общий фон и общий акцент");
+            var battery = (System.Windows.Controls.TextBlock)volumeOverlay.FindName("BatteryReading");
+            Require(battery.Visibility == Visibility.Collapsed, "При неизвестном заряде ряд скрыт");
+            volumeOverlay.Present("Opera GX", palette.Accent, "34%", 34, 90);
+            volumeOverlay.UpdateLayout();
+            Require(battery.Visibility == Visibility.Visible && battery.HorizontalAlignment == HorizontalAlignment.Right &&
+                battery.Text == "Заряд K20 90%" &&
+                ((System.Windows.Controls.TextBlock)volumeOverlay.FindName("Reading")).Text == "34%",
+                "Во всплывающей шкале проценты громкости и заряда показаны отдельно");
+            var overlayBody = (FrameworkElement)volumeOverlay.FindName("OverlayBody");
+            CaptureWindowPage(overlayBody, new Size(overlayBody.ActualWidth, overlayBody.ActualHeight),
+                Path.Combine(artifacts, "volume-battery.png"));
+            volumeOverlay.Present("Opera GX", palette.Accent, "34%", 34, 0);
+            Require(battery.Visibility == Visibility.Visible && battery.Text == "Заряд K20 0%",
+                "Разряженный K20 показывает нулевой заряд");
+            volumeOverlay.Present("Opera GX", palette.Accent, "34%", 34);
+            Require(battery.Visibility == Visibility.Collapsed && battery.Text.Length == 0,
+                "После отключения заряд не остаётся во всплывающей шкале");
             volumeOverlay.Dismiss();
             const string app1 = @"D:\Audio\Player.exe";
             const string app2 = @"D:\Audio\Discord.exe";

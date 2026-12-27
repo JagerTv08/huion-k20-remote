@@ -17,7 +17,7 @@ public partial class VolumeOverlay : Window
         Closed += (_, _) => timer.Stop();
     }
 
-    internal void Present(string name, Color color, string reading, int percent)
+    internal void Present(string name, Color color, string reading, int percent, int? batteryPercent = null)
     {
         LevelTrack.Visibility = Visibility.Visible;
         AppName.Text = name;
@@ -25,6 +25,7 @@ public partial class VolumeOverlay : Window
         Reading.ClearValue(System.Windows.Controls.TextBlock.ForegroundProperty);
         Level.Value = percent;
         Level.Foreground = new SolidColorBrush(color);
+        SetBatteryReading(batteryPercent);
         ShowOverlay();
     }
 
@@ -34,7 +35,14 @@ public partial class VolumeOverlay : Window
         AppName.Text = name;
         Reading.Text = reading;
         Reading.Foreground = new SolidColorBrush(color);
+        SetBatteryReading(null);
         ShowOverlay();
+    }
+
+    private void SetBatteryReading(int? percent)
+    {
+        BatteryReading.Text = percent is >= 0 and <= 100 ? $"Заряд K20 {percent}%" : "";
+        BatteryReading.Visibility = BatteryReading.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void ShowOverlay()
