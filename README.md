@@ -4,9 +4,9 @@
 
 Автор пульта — **JagerTv08**. Имя автора указано в разделе **О программе** и в свойствах исполняемого файла.
 
-[**Скачать последнюю версию Huion K20 Remote для Windows x64**](https://github.com/JagerTv08/huion-k20-remote/releases/latest)
+[**Скачать Huion K20 Remote v1.2.2 для Windows x64 (ZIP)**](https://github.com/JagerTv08/huion-k20-remote/releases/download/v1.2.2/Huion-K20-Remote-1.2.2-win-x64.zip)
 
-Автономная сборка с поддержкой USB и Bluetooth. Скачивание доступно без аккаунта GitHub. Для запуска распакуйте архив и откройте `HuionVolume.Direct.exe`.
+Автономная сборка с поддержкой USB и Bluetooth. Скачивание доступно без аккаунта GitHub. Для запуска распакуйте архив и откройте `HuionVolume.Direct.exe`. [Страница последнего релиза](https://github.com/JagerTv08/huion-k20-remote/releases/latest).
 
 ![Редактор первой клавиши K20 с отдельными назначениями для нажатия и удержания](docs/images/assignments.png)
 
