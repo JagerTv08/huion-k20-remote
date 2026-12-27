@@ -48,6 +48,13 @@ public partial class MainWindow : Window
     private VolumeResult? lastVolume;
     private WheelVolumeBatch? pendingWheelVolume;
     private readonly CancellationTokenSource? directInputStop;
+    private K20BluetoothInput? bluetoothInput;
+    private bool usbConnected;
+    private bool bluetoothConnected;
+    private bool bluetoothMouseConnected;
+    private K20Connection Connection => usbConnected ? K20Connection.Usb
+        : bluetoothConnected ? K20Connection.Bluetooth
+        : bluetoothMouseConnected ? K20Connection.BluetoothMouse : K20Connection.None;
     private uint k20Buttons;
     private int k20WheelMode;
     private int k20BindingIndex;
@@ -92,7 +99,7 @@ public partial class MainWindow : Window
             NavDevice.Visibility = Visibility.Visible;
             LinkDot.Visibility = Visibility.Visible;
             FastStepLabel.Text = "Быстрый шаг, п. п.";
-            Title = "Пульт громкости HUION · прямой USB";
+            Title = "Пульт громкости HUION · USB и Bluetooth";
             Icon = LoadWindowIcon();
             K20Mode.Text = "Keydial Mini K20";
             k20IdleTimer.Tick += (_, _) => UpdateK20Request();
@@ -124,22 +131,28 @@ public partial class MainWindow : Window
             ApplyWindowFrame(this);
             if (directInputStop is { } stop)
             {
-                Report("Подключаю K20 напрямую по USB…");
+                Report("Ищу K20 по USB и Bluetooth…");
                 if (HwndSource.FromHwnd(new WindowInteropHelper(this).Handle) is { } directSource)
                 {
                     hotkeys = new GlobalHotkeys(directSource, HandleDial);
                     hotkeys.Attach();
                     TryApplyWindowShortcut(settings.K20?.WindowShortcut);
+                    if (connectHardware)
+                        bluetoothInput = K20BluetoothInput.Attach(directSource, direction =>
+                        {
+                            if (Connection == K20Connection.BluetoothMouse)
+                                HandleDirectReport(new K20Report(direction, null));
+                        }, connected => HandleK20Connection(K20Connection.BluetoothMouse, connected));
                 }
                 if (!connectHardware) return;
                 _ = Task.Run(() => K20DirectInput.Run(
                     report => Dispatcher.BeginInvoke(() => HandleDirectReport(report)),
                     message => Dispatcher.BeginInvoke(() =>
                     {
-                        if (!closing && StatusLine.Text != message)
+                        if (!closing && Connection != K20Connection.BluetoothMouse && StatusLine.Text != message)
                             Report(message);
                     }),
-                    connected => Dispatcher.BeginInvoke(() => HandleK20Connection(connected)),
+                    (transport, connected) => Dispatcher.BeginInvoke(() => HandleK20Connection(transport, connected)),
                     () => Volatile.Read(ref k20Request),
                     state => Dispatcher.BeginInvoke(() => ShowHardwareState(state)),
                     stop.Token));
@@ -456,12 +469,14 @@ public partial class MainWindow : Window
 
     private void ShowHardwareState(K20HardwareState state)
     {
-        if (closing)
+        if (closing || Connection is not (K20Connection.Usb or K20Connection.Bluetooth))
             return;
         lastHardware = state;
         string brightness = state.Brightness?.ToString() ?? "—";
         string sleep = state.SleepOption is int option ? SleepModes[option] : "—";
-        K20HardwareStatus.Text = $"Светодиод {brightness} / 5 · сон {sleep}";
+        K20HardwareStatus.Text = Connection == K20Connection.Usb
+            ? $"Светодиод {brightness} / 5 · сон {sleep}"
+            : $"Светодиод {brightness} / 5 · Bluetooth";
     }
 
     private void SaveK20_Click(object sender, RoutedEventArgs args)
@@ -766,13 +781,41 @@ public partial class MainWindow : Window
         }
     }
 
-    private void HandleK20Connection(bool connected)
+    private void HandleK20Connection(K20Connection transport, bool connected)
     {
-        LinkDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, connected ? "Accent" : "Muted");
-        if (connected)
+        if (closing)
             return;
+
+        var previous = Connection;
+        switch (transport)
+        {
+            case K20Connection.Usb: usbConnected = connected; break;
+            case K20Connection.Bluetooth: bluetoothConnected = connected; break;
+            case K20Connection.BluetoothMouse: bluetoothMouseConnected = connected; break;
+        }
+
+        var connection = Connection;
+        if (connection == previous)
+            return;
+
+        LinkDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty,
+            connection == K20Connection.None ? "Muted" : "Accent");
+        K20Mode.Text = connection switch
+        {
+            K20Connection.Usb => "Keydial Mini K20 · USB",
+            K20Connection.Bluetooth => "Keydial Mini K20 · Bluetooth",
+            K20Connection.BluetoothMouse => "Keydial Mini K20 · Bluetooth HID",
+            _ => "Keydial Mini K20"
+        };
         lastHardware = null;
-        K20HardwareStatus.Text = "Ожидаю подключения K20.";
+        K20HardwareStatus.Text = connection switch
+        {
+            K20Connection.Usb or K20Connection.Bluetooth => "Читаю настройки K20…",
+            K20Connection.BluetoothMouse => "Bluetooth HID · колесо в режиме мыши.",
+            _ => "Ожидаю подключения K20."
+        };
+        if (connection == K20Connection.BluetoothMouse)
+            Report("K20 подключён по Bluetooth в режиме мыши.");
         k20Buttons = 0;
         K20DeviceMap.ShowPressed(0);
         guide?.ShowPressed(0);
@@ -1198,10 +1241,14 @@ public partial class MainWindow : Window
     private void Diagnostics_Click(object sender, RoutedEventArgs args)
     {
         string details = lastHardware is { } device
-            ? $"Keydial Mini K20 подключён по USB.\nПрошивка {device.Firmware ?? "не прочитана"}.\n{K20HardwareStatus.Text}\n"
-                + (device.RadialMode is true ? "Windows Radial включён." : device.RadialMode is false
-                    ? "Устройство в режиме настраиваемого колеса." : "Команда режима колеса не подтверждена.")
-            : StatusLine.Text;
+            ? $"Keydial Mini K20 подключён по {(Connection == K20Connection.Usb ? "USB" : "Bluetooth")}.\n"
+                + $"Прошивка {device.Firmware ?? "не прочитана"}.\n{K20HardwareStatus.Text}\n"
+                + (Connection == K20Connection.Bluetooth ? "Настройки сна и Windows Radial доступны по USB."
+                    : device.RadialMode is true ? "Windows Radial включён." : device.RadialMode is false
+                        ? "Устройство в режиме настраиваемого колеса." : "Команда режима колеса не подтверждена.")
+            : Connection == K20Connection.BluetoothMouse
+                ? "K20 подключён по Bluetooth в режиме мыши. Доступно колесо."
+                : StatusLine.Text;
         MessageBox.Show(this, details, "Диагностика K20", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
@@ -1388,6 +1435,7 @@ public partial class MainWindow : Window
         guide?.Close();
         quickMenu?.ShutDown();
         directInputStop?.Cancel();
+        bluetoothInput?.Dispose();
         refreshTimer.Stop();
         mixerWriteTimer.Stop();
         overlay.Close();

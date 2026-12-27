@@ -7,11 +7,13 @@ using System.Threading.Tasks;
 
 namespace HuionVolume;
 
+internal enum K20Connection { None, Usb, Bluetooth, BluetoothMouse }
+
 internal sealed record K20HardwareState(int? Brightness, int? SleepOption, string? Firmware = null, bool? RadialMode = null);
 
 internal static class K20DirectInput
 {
-    internal static async Task Run(Action<K20Report> receive, Action<string> status, Action<bool> connected,
+    internal static async Task Run(Action<K20Report> receive, Action<string> status, Action<K20Connection, bool> connected,
         Func<K20HardwareState> requested, Action<K20HardwareState> hardware, CancellationToken stop)
     {
         try
@@ -20,10 +22,17 @@ internal static class K20DirectInput
             {
                 if (HuionRuns())
                     status("Завершите HuionTablet через меню значка в трее, чтобы подключить K20 напрямую.");
-                else if (K20Usb.Find() is not { } device)
-                    status("Подключите Keydial Mini K20 по USB.");
+                else if (K20Usb.Find() is { } usb)
+                    await Read(usb, receive, status, value => connected(K20Connection.Usb, value),
+                        requested, hardware, stop).ConfigureAwait(false);
+                else if (await K20BluetoothGatt.Connect(stop).ConfigureAwait(false) is { } bluetooth)
+                {
+                    using (bluetooth)
+                        await ReadBluetooth(bluetooth, receive, status, value => connected(K20Connection.Bluetooth, value),
+                            requested, hardware, stop).ConfigureAwait(false);
+                }
                 else
-                    await Read(device, receive, status, connected, requested, hardware, stop).ConfigureAwait(false);
+                    status("Подключите Keydial Mini K20 по USB или Bluetooth.");
 
                 await Task.Delay(TimeSpan.FromSeconds(2), stop).ConfigureAwait(false);
             }
@@ -75,7 +84,61 @@ internal static class K20DirectInput
         }
         catch (Exception error) when (error is Win32Exception or IOException)
         {
-            status("Связь с K20 прервалась. Ожидаю USB-подключение.");
+            status("Связь с K20 по USB прервалась. Ожидаю подключения.");
+        }
+    }
+
+    private static async Task ReadBluetooth(K20BluetoothGatt device, Action<K20Report> receive,
+        Action<string> status, Action<bool> connected, Func<K20HardwareState> requested,
+        Action<K20HardwareState> hardware, CancellationToken stop)
+    {
+        connected(true);
+        status("K20 подключён напрямую по Bluetooth.");
+        using var session = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        var monitor = MonitorBluetooth(device, requested, hardware, session);
+        try
+        {
+            await foreach (var report in device.Reports.ReadAllAsync(session.Token).ConfigureAwait(false))
+                receive(report);
+        }
+        catch (OperationCanceledException) when (session.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            connected(false);
+            session.Cancel();
+            await monitor.ConfigureAwait(false);
+        }
+    }
+
+    private static async Task MonitorBluetooth(K20BluetoothGatt device, Func<K20HardwareState> requested,
+        Action<K20HardwareState> hardware, CancellationTokenSource session)
+    {
+        var stop = session.Token;
+        try
+        {
+            int? brightness = await device.ReadBrightness(stop).ConfigureAwait(false);
+            hardware(new K20HardwareState(brightness, null, device.Firmware));
+            while (!stop.IsCancellationRequested && device.IsPresent() && !HuionRuns() && K20Usb.Find() is null)
+            {
+                if (requested().Brightness is int level && level != brightness)
+                {
+                    brightness = await device.SetBrightness(level, brightness, stop).ConfigureAwait(false);
+                    hardware(new K20HardwareState(brightness, null, device.Firmware));
+                    if (brightness is null)
+                        break;
+                }
+
+                await Task.Delay(TimeSpan.FromMilliseconds(350), stop).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            session.Cancel();
         }
     }
 

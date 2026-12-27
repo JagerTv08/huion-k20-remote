@@ -6,6 +6,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <AssemblyName>HuionVolume</AssemblyName>
+    <Version>1.2.0</Version>
     <Company>JagerTv08</Company>
     <Authors>$(Company)</Authors>
     <Copyright>© $(Company)</Copyright>

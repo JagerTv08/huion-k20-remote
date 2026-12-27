@@ -157,6 +157,36 @@ internal static class Program
         report[0] = 4;
         Require(K20Report.Decode(report) is null, "Посторонний HID-отчёт игнорируется");
 
+        var clockwise = Convert.FromHexString("5554F101010001000000000000F4");
+        var counterclockwise = Convert.FromHexString("5554F101010002000000000000F5");
+        Require(K20Report.DecodeBluetooth(clockwise) is { Direction: 1, ButtonState: null }
+            && K20Report.DecodeBluetooth(counterclockwise) is { Direction: -1, ButtonState: null },
+            "Прямой Bluetooth-ввод сохраняет направления USB-колеса");
+        var centerPressed = Convert.FromHexString("5554E001010000040000000000E6");
+        var centerReleased = Convert.FromHexString("5554E001010000000000000000E2");
+        Require(K20Report.DecodeBluetooth(centerPressed) is { Direction: 0, ButtonState: 0x40000 }
+            && K20Report.DecodeBluetooth(centerReleased) is { Direction: 0, ButtonState: 0 },
+            "Прямой Bluetooth-ввод читает нажатие и отпускание центра");
+        centerPressed[^1] ^= 1;
+        Require(K20Report.DecodeBluetooth(centerPressed) is null
+            && K20Report.DecodeBluetooth(clockwise.AsSpan(1)) is null
+            && K20Report.DecodeBluetooth(Convert.FromHexString("5554E101010000000000000000E3")) is null,
+            "Прямой Bluetooth-ввод игнорирует повреждённые и посторонние отчёты");
+
+        const string bluetoothK20 = @"\\?\HID#{00001812-0000-1000-8000-00805f9b34fb}_Dev_VID&02256c_PID&8251_REV&0001_001122334455&Col03";
+        Require(K20BluetoothInput.IsK20(bluetoothK20), "Bluetooth-ввод определяет HID-коллекцию K20");
+        Require(!K20BluetoothInput.IsK20(bluetoothK20.Replace("PID&8251", "PID&8252"))
+            && !K20BluetoothInput.IsK20(@"\\?\HID#VID_256C&PID_0069&MI_00"),
+            "Bluetooth-ввод игнорирует другие устройства и USB K20");
+        int remainder = 0;
+        Require(K20BluetoothInput.WheelDetents(120, ref remainder) == -1
+            && K20BluetoothInput.WheelDetents(-240, ref remainder) == 2 && remainder == 0,
+            "Bluetooth-колесо приводит направление к USB и сохраняет число щелчков");
+        Require(K20BluetoothInput.WheelDetents(-60, ref remainder) == 0
+            && K20BluetoothInput.WheelDetents(30, ref remainder) == 0 && remainder == -30
+            && K20BluetoothInput.WheelDetents(-90, ref remainder) == 1 && remainder == 0,
+            "Дробные события Bluetooth-колеса накапливаются и учитывают смену направления");
+
         var clock = new CheckClock();
         var preferences = new K20Preferences(true, 1, null, 3);
         var feedback = new K20BrightnessFeedback(clock);
